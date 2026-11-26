@@ -3659,7 +3659,7 @@ function quoteParts(q){
   }
   return { main, lines, arr: rawArr };
 }
-const HBI_BUILD = '2026-11-18 16:32';   // bumped on every delivery; shown in the sidebar and compared by the update check below
+const HBI_BUILD = '2026-11-26 16:38';   // bumped on every delivery; shown in the sidebar and compared by the update check below
 // Hevile shipments per importer in the 2024-2026 shipment list (first 10 letters of the consignee -> shipments): a baseline,
 // so companies Hevile worked with in the past don't look like prospects. New shipments come in through the LPCO import.
 const IMPORTER_HISTORY = {"sweet frut":1074,"torres fre":379,"el sol bra":102,"one world":151,"nour gener":158,"jinwon tra":105,"mc garlet":80,"trust gree":120,"marz produ":85,"prima frut":161,"vega produ":43,"dps m s lt":119,"arghya ent":71,"pommer fre":13,"minor weir":66,"barakat qu":62,"hlb tropic":62,"jumbo plus":30,"westfalia":116,"evergreen":44,"baraka mix":49,"yes fresh":11,"swg domini":14,"siwon inte":27,"tmk veg lt":49,"neta sas":32,"kibsons in":43,"mideumga k":18,"belen trad":13,"sunny fres":35,"direct pro":38,"ingmar heu":29,"j c tropic":8,"shin pyung":22,"yex bv":40,"unifruta l":25,"nextbrix":15,"am fresh u":18,"tropical a":2,"a commerce":11,"delina inc":4,"supreme fr":3,"fresh trop":2,"jj global":2,"mango al j":5,"tamisha tr":5,"sunjai co":7,"everyday p":1,"exotic roo":10,"hermanos f":1,"transfood":17,"satori s a":8,"golden tro":2,"courchesne":2,"roveg frui":1,"veggie fru":14,"jamaica fr":24,"wealmoor l":21,"malaga nat":7,"peter gild":1,"amazon pro":3,"mission pr":4,"georges he":6,"grupo jbp":18,"kdam food":20,"m s c f b":8,"helmy limi":17,"alimentari":1,"cultipalta":10,"anima so e":5,"eagle trad":1,"kenpro imp":16,"ludite s a":4,"planet pro":11,"mercajara":2,"great ocea":169,"tk interna":17,"fresh make":2,"ehwa fresh":2,"fresh dire":4,"yokorei co":1,"fruticril":1,"dekalb far":139,"exotica sa":4,"bing bing":1,"frontier f":5,"kacha baza":4,"fmx food m":3,"sas magell":2,"internatio":33,"sh pratt g":4,"celine k p":32,"inwoo inte":11,"gaia inter":2,"caribbean":24,"maya foods":62,"trops impo":3,"arc en cie":26,"nouna and":2,"sasu venex":1,"optimize i":1,"celestee b":3,"phoenix in":1,"c h robins":1,"samjoo mar":2,"luis vicen":2,"pearlmark":6,"panorama p":2,"global tra":14,"matzell tr":1,"frutos tro":2,"origin far":2,"granmar pr":131,"importador":8,"world mark":1};
@@ -5074,7 +5074,7 @@ async function initHistoricoPane(d, key){
   const logList = document.getElementById('logList');
   const feedbackEl = document.getElementById('feedbackText');
   const statusEl = document.getElementById('feedbackStatus');
-  let editingId = null;
+  let editingId = null, editingOwner = null;   // editingOwner: key of the profile where the indication being edited was created (when edited from the linked profile)
   initVoiceButtons();
 
   // When registering a referral from an EXPORTER's profile, the "other party" is an
@@ -5092,8 +5092,42 @@ async function initHistoricoPane(d, key){
   backendGet('hevile_feedback_ts:' + key).then(t => { if (t) document.getElementById('feedbackTs').textContent = '📅 Última atualização: ' + fmtStamp(+t); });
 
   function renderLogList(){
+    const mir = referralMirrors(d, key), esc = s => String(s == null ? '' : s).replace(/</g, '&lt;');
+    const mirHtml = mir.length ? `<h4 style="margin:18px 0 6px;">🔗 Ligadas a esta empresa <span style="font-weight:normal; font-size:12px; color:var(--muted); text-transform:none; letter-spacing:0;">· registradas no perfil de ${isImporterProfile ? 'exportadores' : 'importadores'} (você pode editar aqui também: é a mesma indicação)</span></h4>` + mir.map(m => `
+      <div class="log-entry" style="border-left-color:var(--orange);">
+        <div style="display:flex; gap:10px; position:absolute; top:10px; right:12px;">
+          <button class="mir-edit" data-id="${m.e.id}" data-owner="${esc(m.ownerKey).replace(/"/g, '&quot;')}" style="background:none; border:none; color:var(--teal-deep); font-size:11.5px; cursor:pointer; text-decoration:underline; padding:0;">editar</button>
+          <button class="mir-del" data-id="${m.e.id}" data-owner="${esc(m.ownerKey).replace(/"/g, '&quot;')}" style="background:none; border:none; color:#B3413B; font-size:11.5px; cursor:pointer; text-decoration:underline; padding:0;">remover</button>
+        </div>
+        ${m.e.titulo ? `<div style="font-weight:bold; font-size:13px; margin-bottom:2px;">${esc(m.e.titulo)}</div>` : ''}
+        <div class="le-top"><span>${m.e.tipo === 'Cotação' ? '💲' : '📋'} ${FEEDBACK_ICON[m.e.feedback] || ''} <span class="mir-link" data-key="${esc(m.ownerKey).replace(/"/g, '&quot;')}" style="cursor:pointer; text-decoration:underline; text-decoration-style:dotted; font-weight:bold;" title="Abrir o perfil de ${esc(m.owner.trade)}">${esc(m.owner.trade)}</span> · ${esc(m.e.season)}</span></div>
+        ${stampHtml(m.e)}
+        <div class="le-notes">${esc(m.e.notes)}</div>
+      </div>`).join('') : '';
+    const wireMirrors = () => {
+      logList.querySelectorAll('.mir-link').forEach(l => { l.onclick = () => { const o = companyByKey(l.dataset.key); if (o) openModal(o, 'historico'); }; });
+      logList.querySelectorAll('.log-entry').forEach(en => { en.style.position = 'relative'; });
+      logList.querySelectorAll('.mir-edit').forEach(btn => { btn.onclick = async () => {   // the same indication, saved in the profile where it was created
+        const ownerKey = btn.dataset.owner, entry = (await getReferrals(ownerKey)).find(e => e.id === btn.dataset.id), owner = companyByKey(ownerKey);
+        if (!entry || !owner) return;
+        editingId = entry.id; editingOwner = ownerKey;
+        document.getElementById('cfTitulo').value = entry.titulo || '';
+        document.getElementById('cfImporter').value = owner.trade; document.getElementById('cfImporter').disabled = true;
+        document.getElementById('cfSeason').value = entry.season; document.getElementById('cfFeedback').value = entry.feedback; document.getElementById('cfNotes').value = entry.notes || '';
+        document.getElementById('referralFormTitle').textContent = 'Editando indicação (registrada no perfil de ' + owner.trade + ')';
+        document.getElementById('cfSave').style.display = 'none'; document.getElementById('cfCorrigir').style.display = 'inline-block'; document.getElementById('cfAtualizar').style.display = 'inline-block'; document.getElementById('cfCancelEdit').style.display = 'inline-block';
+        document.getElementById('cfImporterCheck').innerHTML = `<span style="color:var(--muted);">🔗 Ligada a <b>${owner.trade}</b>: a ligação não muda por aqui; título, safra, feedback e anotações sim.</span>`;
+        document.querySelector('.modal-pane[data-pane="historico"]').scrollIntoView({behavior:'smooth', block:'start'});
+      }; });
+      logList.querySelectorAll('.mir-del').forEach(btn => { btn.onclick = async () => {
+        if (!confirm('Remover essa indicação? Ela também some do perfil de quem a registrou.')) return;
+        const ownerKey = btn.dataset.owner, arr = (await getReferrals(ownerKey)).filter(e => e.id !== btn.dataset.id);
+        await setReferrals(ownerKey, arr); referralsCache[ownerKey] = arr; renderLogList(); renderCards();
+      }; });
+    };
     if (!log.length){
-      logList.innerHTML = '<div class="log-empty">Nenhuma indicação registrada ainda.</div>';
+      logList.innerHTML = (mir.length ? '' : '<div class="log-empty">Nenhuma indicação registrada ainda.</div>') + mirHtml;
+      wireMirrors();
       return;
     }
     const sorted = [...log].sort((a,b) => seasonSortValue(b.season) - seasonSortValue(a.season));
@@ -5119,7 +5153,8 @@ async function initHistoricoPane(d, key){
         <div class="le-notes">${(e.notes || '').replace(/</g,'&lt;')}</div>
       </div>
     `;
-    }).join('');
+    }).join('') + mirHtml;
+    wireMirrors();
     logList.querySelectorAll('.le-importer-link').forEach(link => {
       link.onclick = (ev) => {
         ev.stopPropagation();
@@ -5159,7 +5194,8 @@ async function initHistoricoPane(d, key){
   }
 
   function resetForm(){
-    editingId = null;
+    editingId = null; editingOwner = null;
+    document.getElementById('cfImporter').disabled = false;
     document.getElementById('cfTitulo').value = '';
     document.getElementById('cfImporter').value = '';
     document.getElementById('cfSeason').value = `Safra ${new Date().getFullYear()}`;
@@ -5198,6 +5234,7 @@ async function initHistoricoPane(d, key){
       alert(`Preencha ao menos o título da indicação ou o nome do ${otherPartyLabel}.`);
       return;
     }
+    if (editingOwner) return saveMirroredReferral(syncToAgendor, { titulo, season, feedback, notes });
     const matchedImporter = importer ? otherPartyList.find(x => x.trade.toLowerCase() === importer.toLowerCase()) : null;
     const importerKey = matchedImporter ? exporterKey(matchedImporter) : null;
 
@@ -5237,6 +5274,25 @@ async function initHistoricoPane(d, key){
     resetForm();
     referralsCache[key] = log;
     renderCards();
+  }
+
+  async function saveMirroredReferral(syncToAgendor, f){   // editing, from the linked profile, an indication that lives in another profile
+    const ownerKey = editingOwner, ownerLog = await getReferrals(ownerKey), idx = ownerLog.findIndex(e => e.id === editingId), ownerCo = companyByKey(ownerKey);
+    if (idx === -1 || !ownerCo){ alert('Não achei essa indicação no perfil de quem registrou. Ela pode ter sido removida.'); resetForm(); renderLogList(); return; }
+    ownerLog[idx] = { ...ownerLog[idx], ...f, upd: Date.now() };   // importer / importerKey (the link) stay as they were
+    const entry = ownerLog[idx], syncStatus = document.getElementById('cfSyncStatus');
+    syncStatus.textContent = getSheetsUrl() ? 'Salvando…' : '';
+    await setReferrals(ownerKey, ownerLog); referralsCache[ownerKey] = ownerLog;
+    await logAct(ownerKey, 'indicacao', 'u', entry);
+    syncStatus.textContent = getSheetsUrl() ? 'Salvo na nuvem ✓' : 'Salvo só neste dispositivo';
+    if (syncToAgendor && getAgendorToken() && getSheetsUrl()){
+      syncStatus.textContent += ' · Enviando pro Agendor…';
+      const agResult = await syncReferralToAgendor(ownerCo, entry);   // same rule as always: one deal, on the exporter
+      await setReferrals(ownerKey, ownerLog);
+      if (agResult.ok) syncStatus.textContent = syncStatus.textContent.replace('Enviando pro Agendor…', 'Virou atividade no Agendor ✓');
+      else if (!agResult.skipped) syncStatus.textContent = syncStatus.textContent.replace('Enviando pro Agendor…', 'Agendor: ' + (agResult.error || 'falhou'));
+    } else if (!syncToAgendor) syncStatus.textContent += ' · Correção salva sem criar histórico novo no Agendor';
+    renderLogList(); resetForm(); renderCards();
   }
 
   document.getElementById('cfSave').onclick = () => saveReferral(true);
@@ -6852,16 +6908,30 @@ function renderClienteGroups(filter){
   });
 }
 
+// An indication is saved in the profile where it was typed, pointing to the other company (importerKey, or just its name).
+// These helpers let the OTHER company see it too.
+const companyByKey = (k) => EXPORTERS.find(x => exporterKey(x) === k) || IMPORTERS.find(x => exporterKey(x) === k);
+function referralMirrors(d, key){   // indications registered in other companies' profiles that point to this company (read-only here)
+  const names = [normalizeName(d.trade), normalizeName(d.name)].filter(Boolean), out = [];
+  Object.entries(referralsCache).forEach(([ok, arr]) => { if (ok === key) return;
+    const owner = companyByKey(ok); if (!owner) return;
+    arr.forEach(e => { if (e.importerKey ? e.importerKey === key : (e.importer && names.includes(normalizeName(e.importer)))) out.push({ e, owner, ownerKey: ok }); }); });
+  return out.sort((a, b) => seasonSortValue(b.e.season) - seasonSortValue(a.e.season));
+}
 function buildImporterGroups(){
-  const groups = {};
+  const groups = {}, byName = {};
+  EXPORTERS.forEach(x => { byName[normalizeName(x.trade)] = x; }); IMPORTERS.forEach(x => { byName[normalizeName(x.trade || x.name)] = x; });
   Object.entries(referralsCache).forEach(([key, arr]) => {
-    const d = EXPORTERS.find(x => exporterKey(x) === key);
-    if (!d) return;
+    const owner = companyByKey(key); if (!owner) return;
     arr.forEach(e => {
-      const gk = (e.importer || '').trim().toLowerCase();
-      if (!gk) return;
-      if (!groups[gk]) groups[gk] = { display: e.importer.trim(), items: [] };
-      groups[gk].items.push({ exporterTrade: d.trade, exporterKey: key, season: e.season, feedback: e.feedback, notes: e.notes });
+      const other = (e.importerKey && companyByKey(e.importerKey)) || (e.importer && byName[normalizeName(e.importer)]) || null;   // the company on the other side, when it is registered
+      const ownerIsImp = IMPORTERS.includes(owner) && !EXPORTERS.includes(owner);
+      const imp = ownerIsImp ? owner : other, exp = ownerIsImp ? other : owner;
+      const impName = imp ? imp.trade : (ownerIsImp ? owner.trade : (e.importer || '').trim()), expName = exp ? exp.trade : (e.importer || '').trim();
+      if (!impName) return;
+      const gk = imp ? 'k:' + exporterKey(imp) : 'n:' + impName.toLowerCase();
+      if (!groups[gk]) groups[gk] = { display: impName, items: [] };
+      groups[gk].items.push({ exporterTrade: expName || '(exportador não definido)', exporterKey: exp ? exporterKey(exp) : '', openKey: exp ? exporterKey(exp) : key, season: e.season, feedback: e.feedback, notes: e.notes });
     });
   });
   return Object.values(groups).sort((a,b) => a.display.localeCompare(b.display));
@@ -6988,12 +7058,12 @@ function renderImporterGroups(filter){
   const wrap = document.getElementById('importerGroups');
   const groups = importerGroupsCache.filter(g => !filter || g.display.toLowerCase().includes(filter));
   if (!groups.length){
-    wrap.innerHTML = '<div class="empty">Nenhuma indicação encontrada. Abra um exportador e use a aba "Indicações e feedback" pra registrar a primeira.</div>';
+    wrap.innerHTML = '<div class="empty">Nenhuma indicação encontrada. Abra um exportador ou importador e use a aba "Indicações e feedback" pra registrar a primeira.</div>';
     return;
   }
   wrap.innerHTML = groups.map(g => {
     const items = [...g.items].sort((a,b) => seasonSortValue(b.season) - seasonSortValue(a.season));
-    const rows = items.map(it => `<div class="history-row" data-exp="${it.exporterKey}">
+    const rows = items.map(it => `<div class="history-row" data-exp="${it.openKey}">
       <div>
         <div class="hr-name">${FEEDBACK_ICON[it.feedback] || ''} ${it.exporterTrade}</div>
         <div class="hr-feedback">${it.season}${it.notes ? ' · ' + it.notes.replace(/\n/g,' ') : ''}</div>
@@ -7003,7 +7073,7 @@ function renderImporterGroups(filter){
   }).join('');
   wrap.querySelectorAll('.history-row').forEach(row => {
     row.onclick = () => {
-      const d = EXPORTERS.find(x => exporterKey(x) === row.dataset.exp);
+      const d = companyByKey(row.dataset.exp);
       if (d) openModal(d, 'historico');
     };
   });
