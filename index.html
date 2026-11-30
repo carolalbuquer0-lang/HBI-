@@ -1780,7 +1780,7 @@ function wireDayChips(root){
 // ---- Product picker: fixed options (PT + EN), several can be ticked; anything else goes in "Outro" ----
 const PRODUCT_OPTIONS = [
   { pt: 'Fruta Leve', en: 'Soft Fruit' }, { pt: 'Fruta Pesada', en: 'Heavy Fruit' }, { pt: 'Limão', en: 'Limes' },
-  { pt: 'Gengibre', en: 'Ginger' }, { pt: 'Abacate', en: 'Avocado' }, { pt: 'Batata Doce', en: 'Sweet Potatoes' }
+  { pt: 'Gengibre', en: 'Ginger' }, { pt: 'Abacate', en: 'Avocado' }, { pt: 'Batata Doce', en: 'Sweet Potatoes' }, { pt: 'Lichia', en: 'Lychee' }
 ];
 // Splits "Limão + Abacate", "Gengibre / Fruta Pesada" or "Fruta e Gengibre" into its fruits — but never inside
 function splitProductParts(str){
@@ -3659,7 +3659,16 @@ function quoteParts(q){
   }
   return { main, lines, arr: rawArr };
 }
-const HBI_BUILD = '2026-11-26 16:38';   // bumped on every delivery; shown in the sidebar and compared by the update check below
+// City and state of a company (exporters: city + UF; importers: city + state or country)
+const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
+const fmtLocal = (d) => [d.cidade, d.uf].filter(Boolean).join(' - ');
+const normUf = (v) => { v = String(v || '').trim(); return /^[a-zA-Z]{2}$/.test(v) ? v.toUpperCase() : v; };
+function inferFromAddress(addr){   // "..., Sooretama - ES, 29927-000" or "... Mogi Mirim/ SP" -> a suggestion the user confirms
+  let best = null;
+  String(addr || '').replace(/([A-Za-zÀ-ú' ]{3,}?)\s*[-\/]\s*([A-Z]{2})\b/g, (m, city, uf) => { if (UFS.includes(uf)) best = { cidade: city.trim().replace(/\s+/g, ' ').replace(/\b(\w)(\w*)/g, (x, a, b) => a.toUpperCase() + b.toLowerCase()), uf }; return m; });
+  return best;
+}
+const HBI_BUILD = '2026-11-30 13:48';   // bumped on every delivery; shown in the sidebar and compared by the update check below
 // Hevile shipments per importer in the 2024-2026 shipment list (first 10 letters of the consignee -> shipments): a baseline,
 // so companies Hevile worked with in the past don't look like prospects. New shipments come in through the LPCO import.
 const IMPORTER_HISTORY = {"sweet frut":1074,"torres fre":379,"el sol bra":102,"one world":151,"nour gener":158,"jinwon tra":105,"mc garlet":80,"trust gree":120,"marz produ":85,"prima frut":161,"vega produ":43,"dps m s lt":119,"arghya ent":71,"pommer fre":13,"minor weir":66,"barakat qu":62,"hlb tropic":62,"jumbo plus":30,"westfalia":116,"evergreen":44,"baraka mix":49,"yes fresh":11,"swg domini":14,"siwon inte":27,"tmk veg lt":49,"neta sas":32,"kibsons in":43,"mideumga k":18,"belen trad":13,"sunny fres":35,"direct pro":38,"ingmar heu":29,"j c tropic":8,"shin pyung":22,"yex bv":40,"unifruta l":25,"nextbrix":15,"am fresh u":18,"tropical a":2,"a commerce":11,"delina inc":4,"supreme fr":3,"fresh trop":2,"jj global":2,"mango al j":5,"tamisha tr":5,"sunjai co":7,"everyday p":1,"exotic roo":10,"hermanos f":1,"transfood":17,"satori s a":8,"golden tro":2,"courchesne":2,"roveg frui":1,"veggie fru":14,"jamaica fr":24,"wealmoor l":21,"malaga nat":7,"peter gild":1,"amazon pro":3,"mission pr":4,"georges he":6,"grupo jbp":18,"kdam food":20,"m s c f b":8,"helmy limi":17,"alimentari":1,"cultipalta":10,"anima so e":5,"eagle trad":1,"kenpro imp":16,"ludite s a":4,"planet pro":11,"mercajara":2,"great ocea":169,"tk interna":17,"fresh make":2,"ehwa fresh":2,"fresh dire":4,"yokorei co":1,"fruticril":1,"dekalb far":139,"exotica sa":4,"bing bing":1,"frontier f":5,"kacha baza":4,"fmx food m":3,"sas magell":2,"internatio":33,"sh pratt g":4,"celine k p":32,"inwoo inte":11,"gaia inter":2,"caribbean":24,"maya foods":62,"trops impo":3,"arc en cie":26,"nouna and":2,"sasu venex":1,"optimize i":1,"celestee b":3,"phoenix in":1,"c h robins":1,"samjoo mar":2,"luis vicen":2,"pearlmark":6,"panorama p":2,"global tra":14,"matzell tr":1,"frutos tro":2,"origin far":2,"granmar pr":131,"importador":8,"world mark":1};
@@ -3752,8 +3761,11 @@ function matchesSearch(d){
   if (!searchTerm) return true;
   return d.trade.toLowerCase().includes(searchTerm) ||
     (d.name || '').toLowerCase().includes(searchTerm) ||
-    (d.address || '').toLowerCase().includes(searchTerm);
+    (d.address || '').toLowerCase().includes(searchTerm) ||
+    normTxt(d.cidade).includes(normTxt(searchTerm)) || (d.uf || '').toLowerCase() === searchTerm.trim();
 }
+let activeUf = '';   // '' = all; 'XX' = that state; '_none' = no state saved yet
+const matchesUf = (d) => !activeUf || (activeUf === '_none' ? !d.uf : d.uf === activeUf);
 
 function matchesFruit(d){
   if (!activeFruit) return true;
@@ -3804,10 +3816,13 @@ function renderExportersToolbar(){
     ${marketOppCount ? `<span id="marketOppChip" class="fruit-chip" style="display:inline-flex; padding:6px 14px; border-radius:14px; cursor:pointer; border:1px solid var(--line); font-size:12.5px;">
       🔍 Oportunidades de mercado: exportador novo (${marketOppCount})
     </span>` : ''}
+    <select id="ufFilter" class="ship-sel" title="Filtrar por estado">${(() => { const cnt = {}; EXPORTERS.forEach(d => { const k = d.uf || '_none'; cnt[k] = (cnt[k] || 0) + 1; });
+      return `<option value="">Todos os estados</option>` + Object.keys(cnt).filter(k => k !== '_none').sort().map(k => `<option value="${k}"${activeUf === k ? ' selected' : ''}>${k} (${cnt[k]})</option>`).join('') + `<option value="_none"${activeUf === '_none' ? ' selected' : ''}>Sem estado cadastrado (${cnt._none || 0})</option>`; })()}</select>
     <span id="sortAzChip" class="fruit-chip${sortExportersAZ ? ' active' : ''}" style="display:inline-flex; padding:6px 14px; border-radius:14px; cursor:pointer; border:1px solid var(--line); font-size:12.5px; margin-left:auto;">
       ${sortExportersAZ ? '✓ ' : ''}🔤 Ordem alfabética
     </span>
   `;
+  document.getElementById('ufFilter').onchange = (e) => { activeUf = e.target.value; renderCards(); };
   document.getElementById('onlyProspectsChip').onclick = () => {
     onlyProspects = !onlyProspects;
     renderExportersToolbar();
@@ -3912,7 +3927,7 @@ function renderCards(){
     if (convertedTypes[normalizeName(d.name)] === 'importer') return false;
     return true;
   });
-  list = list.filter(d => matchesFruit(d) && matchesSearch(d));
+  list = list.filter(d => matchesFruit(d) && matchesSearch(d) && matchesUf(d));
   if (onlyProspects) list = list.filter(d => isProspect(d));
   if (sortExportersAZ){
     list.sort((a,b) => a.trade.localeCompare(b.trade, 'pt-BR'));
@@ -3956,7 +3971,7 @@ function renderCards(){
         ${isProspect(d) || d.role === 'Importer' ? `<div class="card-tags">${isProspect(d) ? '<span class="prospect-tag">PROSPECT</span>' : ''}${d.role === 'Importer' ? '<span class="importer-tag">IMPORTADOR</span>' : ''}</div>` : ''}
       </div>
       ${d.site ? `<div class="site">${d.site}</div>` : ''}
-      ${d.address ? `<div class="address">📍 ${d.address}</div>` : ''}
+      ${fmtLocal(d) ? `<div class="address">📍 ${fmtLocal(d)}</div>` : (d.address ? `<div class="address">📍 ${d.address}</div>` : '')}
       <div class="meta-line"><span class="tier-tag">${ptTier(d.tier)}</span><span>${d.shipments} embarques</span></div>
       <div class="pills">${pills}</div>
       ${worksWithHtml}
@@ -4013,7 +4028,7 @@ function openModal(d, initialTab){
     <button class="close" onclick="closeModal()">&times;</button>
     <h2 id="modalTitleH2">${d.trade}</h2>
     <span class="site-link">${siteHtml}</span>
-    ${d.address ? `<div class="address" id="modalAddress">📍 ${d.address}</div>` : ''}
+    ${(fmtLocal(d) || d.address) ? `<div class="address" id="modalAddress">📍 ${[fmtLocal(d), d.address].filter(Boolean).join(' · ')}</div>` : ''}
 
     <div class="modal-tabs">
       <div class="modal-tab${(!initialTab||initialTab==='perfil')?' active':''}" data-tab="perfil">Perfil</div>
@@ -4041,6 +4056,12 @@ function openModal(d, initialTab){
           <div class="cf-row" style="margin-bottom:6px;">
             <input type="text" id="contactAddress" value="${(d.address || '').replace(/"/g, '&quot;')}" placeholder="Endereço ou cidade" style="flex:1;">
           </div>
+          <div class="cf-row" style="margin-bottom:6px;">
+            <input type="text" id="contactCidade" value="${(d.cidade || '').replace(/"/g, '&quot;')}" placeholder="Cidade" style="flex:1.4;">
+            <input type="text" id="contactUf" list="ufList" value="${(d.uf || '').replace(/"/g, '&quot;')}" placeholder="${IMPORTERS.includes(d) ? 'Estado / país' : 'UF'}" maxlength="40" style="flex:1;">
+            <datalist id="ufList">${UFS.map(u => `<option value="${u}">`).join('')}</datalist>
+          </div>
+          <div id="locSuggest" style="font-size:11.5px; color:var(--muted); margin:-2px 0 6px;"></div>
           <div class="cf-row" style="margin-bottom:6px;">
             <input type="text" id="contactPhone" value="${d.phone || ''}" placeholder="Telefone" style="flex:1;">
             <input type="text" id="contactEmail" value="${d.email || ''}" placeholder="E-mail" style="flex:1.4;">
@@ -4404,6 +4425,8 @@ function openModal(d, initialTab){
       const cnpj = parseCnpjs(document.getElementById('contactCnpj').value).join(', ');
       document.getElementById('contactCnpj').value = cnpj;
       const address = document.getElementById('contactAddress').value.trim();
+      const cidade = document.getElementById('contactCidade').value.trim(), uf = normUf(document.getElementById('contactUf').value);
+      document.getElementById('contactUf').value = uf;
       if (nome){ d.trade = nome; d.display = nome; }
       const titleEl = document.getElementById('modalTitleH2');
       if (titleEl && nome) titleEl.textContent = nome;
@@ -4411,21 +4434,33 @@ function openModal(d, initialTab){
       d.email = email;
       d.site = site || null;
       d.cnpj = cnpj || null;
-      d.address = address || undefined;
+      d.address = address || undefined; d.cidade = cidade || undefined; d.uf = uf || undefined;
+      const place = [fmtLocal(d), address].filter(Boolean).join(' · ');
       let addrEl = document.getElementById('modalAddress');
-      if (address){
+      if (place){
         if (!addrEl){ addrEl = document.createElement('div'); addrEl.id = 'modalAddress'; addrEl.className = 'address'; document.querySelector('#modalContent .site-link').after(addrEl); }
-        addrEl.textContent = '📍 ' + address;
+        addrEl.textContent = '📍 ' + place;
       } else if (addrEl) addrEl.remove();
       const st = document.getElementById('contactSaveStatus');
       st.textContent = 'Salvando…';
-      await setContactOverride(key, { trade: d.trade, display: d.display, phone, email, site: d.site, cnpj: d.cnpj, address, agendorOrgId: d.agendorOrgId });
+      await setContactOverride(key, { trade: d.trade, display: d.display, phone, email, site: d.site, cnpj: d.cnpj, address, cidade, uf, agendorOrgId: d.agendorOrgId });
       st.textContent = 'Salvo ✓' + (parseCnpjs(cnpj).length > 1 ? ` (${parseCnpjs(cnpj).length} CNPJs)` : '');
-      renderCards();
+      renderCards(); renderExportersToolbar();   // the state filter lists the states in use
       if (currentNav === 'importers') renderImportersView();
     };
   }
 
+  const locSug = document.getElementById('locSuggest');
+  if (locSug){   // city/state still empty and the address says where it is: offer it
+    const updateSuggest = () => {
+      const s = (!document.getElementById('contactCidade').value.trim() && !document.getElementById('contactUf').value.trim()) ? inferFromAddress(document.getElementById('contactAddress').value) : null;
+      locSug.innerHTML = s ? `Pelo endereço parece ser <b>${s.cidade} - ${s.uf}</b> · <a href="#" id="locUse" style="color:var(--teal-deep);">usar</a> (depois é só salvar)` : '';
+      const use = document.getElementById('locUse');
+      if (use) use.onclick = (e) => { e.preventDefault(); document.getElementById('contactCidade').value = s.cidade; document.getElementById('contactUf').value = s.uf; locSug.innerHTML = ''; };
+    };
+    ['contactAddress', 'contactCidade', 'contactUf'].forEach(id => document.getElementById(id).addEventListener('input', updateSuggest));
+    updateSuggest();
+  }
   const agendorPushBtn = document.getElementById('agendorPushBtn');
   if (agendorPushBtn){
     agendorPushBtn.onclick = async () => {
@@ -5333,6 +5368,7 @@ async function initHistoricoPane(d, key){
 function closeModal(){
   document.getElementById('overlay').classList.remove('visible');
   renderStats();   // anything changed inside the window (site, fruits, merge...) shows in the header numbers right away
+  renderExportersToolbar();
 }
 document.getElementById('overlay').addEventListener('click', (e) => {
   if (e.target.id === 'overlay') closeModal();
@@ -5433,7 +5469,7 @@ function activityRow(r){   // one line in the Agendor layout (39 columns) + 3 ex
   const cat = d ? (isExp ? (d.agendor_categoria || (isProspect(d) ? 'Prospect' : 'Cliente')) : (isProspectImp(d) ? 'Prospect' : 'Cliente')) : '';
   const v = { 'Código da atividade': r.id, 'Criado por': ACT_USER, 'Código do Negócio': r.deal || '', 'Negócio relacionado': r.negocio || '', 'Código da Empresa': (d && d.agendorOrgId) || '', 'Empresa relacionada': r.empresaNome,
     'Data de cadastro': cad, 'Data de agendamento': r.sched || cad, 'Data de atualização': cad, 'Usuários responsáveis': ACT_USER, 'Tipo de atividade': 'Tarefa', 'Descrição': r.desc,
-    'Telefone': (d && d.phone) || '', 'E-mail': (d && d.email) || '', 'País': isExp ? 'Brasil' : '', 'Rua': (d && d.address) || '', 'Categoria': cat };
+    'Telefone': (d && d.phone) || '', 'E-mail': (d && d.email) || '', 'País': isExp ? 'Brasil' : '', 'Estado': (d && d.uf) || '', 'Cidade': (d && d.cidade) || '', 'Rua': (d && d.address) || '', 'Categoria': cat };
   return [...ACT_COLUMNS.map(h => v[h] == null ? '' : v[h]), r.tipo, r.status || '', r.titulo || '', r.notes || '', r.detalhe || '', r.acao || ''];
 }
 
@@ -6171,9 +6207,9 @@ async function mergeCompanyData(src, srcKey, tgt, tgtKey, isImporter){
   if (Object.keys(vc).length) await setVarietyOverride(tgtKey, vc);
   // contact + identifiers (keeps what the staying company already has, fills the blanks from the other)
   tgt.phone = tgt.phone || src.phone || ''; tgt.email = tgt.email || src.email || '';
-  ['site', 'address', 'agendorOrgId', 'agendorNotesDealId'].forEach(f => { if (!tgt[f] && src[f]) tgt[f] = src[f]; });
+  ['site', 'address', 'cidade', 'uf', 'agendorOrgId', 'agendorNotesDealId'].forEach(f => { if (!tgt[f] && src[f]) tgt[f] = src[f]; });
   tgt.cnpj = joinCnpjs(tgt.cnpj, src.cnpj) || undefined;
-  await setContactOverride(tgtKey, { trade: tgt.trade, display: tgt.display, phone: tgt.phone || undefined, email: tgt.email || undefined, site: tgt.site || null, cnpj: tgt.cnpj || null, address: tgt.address, agendorOrgId: tgt.agendorOrgId, agendorNotesDealId: tgt.agendorNotesDealId });
+  await setContactOverride(tgtKey, { trade: tgt.trade, display: tgt.display, phone: tgt.phone || undefined, email: tgt.email || undefined, site: tgt.site || null, cnpj: tgt.cnpj || null, address: tgt.address, cidade: tgt.cidade, uf: tgt.uf, agendorOrgId: tgt.agendorOrgId, agendorNotesDealId: tgt.agendorNotesDealId });
   // numbers
   tgt.shipments = (tgt.shipments || 0) + (src.shipments || 0);
   if (isImporter){
@@ -6485,6 +6521,8 @@ async function loadContactOverrides(){
       if (c.site) d.site = c.site;
       if (c.cnpj) d.cnpj = c.cnpj;
       if ('address' in c) d.address = c.address || undefined;
+      if ('cidade' in c) d.cidade = c.cidade || undefined;
+      if ('uf' in c) d.uf = c.uf || undefined;
       if (c.agendorOrgId) d.agendorOrgId = c.agendorOrgId;
       if (c.agendorNotesDealId) d.agendorNotesDealId = c.agendorNotesDealId;
     } catch(e){ /* skip */ }
