@@ -518,6 +518,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       <button id="navImporters">Importadores</button>
       <button id="navCotTar">Cotações e Tarifas</button>
       <button id="navFeedbacks">Feedbacks</button>
+      <button id="navTarefas">Tarefas <span id="taskBadge" style="display:none;background:#dc2626;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;margin-left:4px;"></span></button>
       <button id="navAtividades">Atividades</button>
     </div>
 
@@ -534,6 +535,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       </div>
     </div>
 
+    <div id="taskBanner" style="display:none;"></div>
     <div class="fruit-info-panel" id="fruitInfoPanel"></div>
     <input id="search" type="text" placeholder="🔍 Buscar por nome, cidade ou estado…" style="width:100%; padding:9px 14px; border:1px solid var(--line); border-radius:8px; font-size:13.5px; margin-bottom:14px; box-sizing:border-box;" />
     <div id="exportersToolbar" style="display:flex; gap:8px; margin-bottom:10px;"></div>
@@ -549,6 +551,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       <div id="quotesView"></div>
       <div id="ratesView" style="display:none;"></div>
     </div>
+    <div id="tarefasView" style="display:none;"></div>
     <div id="atividadesView" style="display:none;"></div>
     <div id="feedbacksView" style="display:none;">
       <div class="nav-toggle" style="margin-bottom:16px;">
@@ -629,16 +632,12 @@ const FRUIT_PT = {
   "Apple":"Maçã","Kiwi":"Kiwi","Blueberry":"Mirtilo","Fresh (unspecified)":"Fresco (não especificado)"
 };
 function ptFruit(en){ return FRUIT_PT[en] || en; }
-// ---- HEVILE brand assets (vector logo extracted from the Manual de Identidade Visual) ----
 const HEVILE_LOGO = { w: 312.28, h: 74.09, d: "M53.35 0.39L53.3 0.27L39.88 0.27L54.93 31.04L28.6 31.04L13.61 0.39L13.55 0.27L0.36 0.27L17.65 36.68L0 73.75L13.19 73.77L28.32 43.02L54.65 43.02L39.51 73.79L52.93 73.82L70.54 36.77L70.58 36.68L53.35 0.39ZM88.8 61.98L88.8 42.84L120.15 42.84L120.15 30.73L88.8 30.73L88.8 12.11L123.05 12.11L123.05 0L75.65 0L75.65 31.59L78.07 36.68L78.03 36.77L75.65 41.77L75.65 74.09L123.56 74.09L123.56 61.98L88.8 61.98ZM157.59 65.18L157.53 65.18L140.25 0L126.62 0L146.88 73.48L147.05 74.09L168.07 74.09L188.5 0L174.87 0L157.59 65.18ZM192.06 0H205.21V74.09H192.06ZZM224.96 0L211.81 0L211.81 74.09L259.62 74.09L259.62 61.98L224.96 61.98L224.96 0ZM277.52 61.98L277.52 42.84L308.87 42.84L308.87 30.73L277.52 30.73L277.52 12.11L311.77 12.11L311.77 0L264.37 0L264.37 31.59L266.79 36.68L266.75 36.77L264.37 41.77L264.37 74.09L312.28 74.09L312.28 61.98L277.52 61.98Z" };
-// Colors allowed by the manual: azul #4f758b, laranja #ff671f, branco (versão negativa, só sobre fundo azul/escuro).
 function hevileLogoSvg(color, height, extraStyle){
   const w = (HEVILE_LOGO.w / HEVILE_LOGO.h * height).toFixed(1);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${HEVILE_LOGO.w} ${HEVILE_LOGO.h}" width="${w}" height="${height}" role="img" aria-label="HEVILE" style="display:block;${extraStyle || ''}"><path fill="${color}" d="${HEVILE_LOGO.d}"/></svg>`;
 }
-// Work Sans @font-face rules (embedded in the page) reused inside generated PDFs so they print in the brand font
 function workSansFaceCss(){ const el = document.getElementById('worksans-face'); return el ? el.textContent : ''; }
-// Wait for the font before opening the print dialog
 const PRINT_WHEN_READY = "(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function(){ setTimeout(function(){ window.print(); }, 150); });";
 
 const TIER_PT = {
@@ -662,7 +661,6 @@ function formatBRDate(isoDate){
   const [y,m,d] = isoDate.split('-');
   return `${d}/${m}/${y}`;
 }
-// Pulls a leading time (13:00, 13h, 13h30...) out of the free-text "horário / local" field
 function extractSortableMinutes(text){
   if (!text) return Infinity;
   const m = text.trim().match(/^(\d{1,2})[:h](\d{2})?/i);
@@ -763,7 +761,6 @@ async function backendGet(key){
     try{
       const res = await fetch(`${url}?action=get&key=${encodeURIComponent(key)}`);
       const data = await res.json();
-      // A blank/empty value from the sheet (as opposed to a genuinely missing key) is treated
       if (data.value !== null && data.value !== undefined && data.value !== ''){
         localStorage.setItem(key, data.value); // keep a local mirror
         return data.value;
@@ -798,7 +795,6 @@ async function backendSet(key, value){
 
   await attemptWrite();
   if (await verifyWrite()) return true;
-  // First attempt didn't visibly stick (network hiccup, or the sheet hadn't caught up yet) —
   await new Promise(r => setTimeout(r, 600));
   await attemptWrite();
   if (await verifyWrite()) return true;
@@ -821,7 +817,6 @@ async function backendListValues(prefix){
       const res = await fetch(`${url}?action=listValues&prefix=${encodeURIComponent(prefix)}`);
       const data = await res.json();
       const cloudEntries = data.entries || [];
-      // If the cloud came back empty but there's a richer local backup for this same prefix,
       const local = localEntries();
       if (!cloudEntries.length && local.length) return local;
       cloudEntries.forEach(e => localStorage.setItem(e.key, e.value));
@@ -899,7 +894,6 @@ function extractDealId(dealResult){
   const b = dealResult.body;
   return b.id || (b.data && b.data.id) || (b.deal && b.deal.id) || null;
 }
-// Turns a raw {status, body} result from the Agendor proxy into something readable, instead
 function friendlyAgendorError(result){
   const status = result && result.status;
   if (status === 429) return 'O Agendor está limitando as requisições no momento (muitas chamadas em pouco tempo). Espere uns 30 segundos e tente de novo.';
@@ -912,7 +906,6 @@ function friendlyAgendorError(result){
 
 const FEEDBACK_LABEL_PT = { 'Positive': 'Positivo', 'Negative': 'Negativo', 'Neutral': 'Neutro' };
 
-// Best-effort sync: creates/updates the deal for a referral, and logs the feedback as a
 async function findExistingConnectionDeal(owner, otherName, entry){
   const norm = s => (s || '').toString().toLowerCase().trim();
   const other = [...IMPORTERS, ...EXPORTERS].find(x => norm(x.trade) === norm(otherName));
@@ -930,7 +923,6 @@ async function findExistingConnectionDeal(owner, otherName, entry){
 async function syncReferralToAgendor(d, entry){
   if (!getSheetsUrl() || !getAgendorToken()) return { ok: false, skipped: true };
   try{
-    // ONE deal per connection: it lives on the exporter that stays in the catalog; the other
     let owner = d, otherName = entry.importer;
     if (IMPORTERS.includes(d)){
       const ex = (entry.importerKey && EXPORTERS.find(x => exporterKey(x) === entry.importerKey))
@@ -1004,7 +996,6 @@ async function setQuotes(key, arr){
   await backendSet('hevile_quotes:' + key, JSON.stringify(arr));
 }
 
-// Rates are stored ONE PER KEY (hevile_rate:<id>) instead of one giant JSON array in a single
 let lastSavedRateSnapshot = {}; // id -> last-saved JSON string, used to detect real changes
 
 async function getRates(){
@@ -1020,7 +1011,6 @@ async function getRates(){
       } catch(e){ /* skip corrupted entry */ }
     });
     if (out.length) return out;
-    // Nothing in the new per-entry format yet — fall back to the legacy single-blob key so
     const legacy = await backendGet('hevile_rates');
     if (legacy){
       try{
@@ -1059,13 +1049,11 @@ async function setRates(arr){
 }
 let ratesCache = [];
 
-// One-off seed rates Carol sent by screenshot, merged in only once (matched by cia+origem+destino+tarifaBase
 const SEED_RATES = [{"tipo":"Aeroporto","cia":"American Airlines","origem":"REC","conexao":"","destino":"JFK","tarifaBase":1,"taxasCia":0,"cI":78,"vI":10},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GRU","conexao":"","destino":"JFK","tarifaBase":0.95,"taxasCia":0,"cI":68,"vI":8},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GIG","conexao":"","destino":"JFK","tarifaBase":0.95,"taxasCia":0,"cI":68,"vI":8},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GRU","conexao":"","destino":"MIA","tarifaBase":0.9,"taxasCia":0,"cI":68,"vI":8},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GIG","conexao":"","destino":"MIA","tarifaBase":0.9,"taxasCia":0,"cI":68,"vI":8},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GRU","conexao":"","destino":"LAX","tarifaBase":1.1,"taxasCia":0,"cI":68,"vI":8},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GIG","conexao":"","destino":"LAX","tarifaBase":1.1,"taxasCia":0,"cI":68,"vI":8},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GRU","conexao":"","destino":"JFK","tarifaBase":1,"taxasCia":0,"cI":24,"vI":11},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GIG","conexao":"","destino":"JFK","tarifaBase":0.9,"taxasCia":0,"cI":24,"vI":11},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GRU","conexao":"","destino":"MIA","tarifaBase":0.9,"taxasCia":0,"cI":24,"vI":11},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GIG","conexao":"","destino":"MIA","tarifaBase":0.9,"taxasCia":0,"cI":24,"vI":11},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GIG","conexao":"","destino":"LHR","tarifaBase":1.35,"taxasCia":0,"cI":26,"vI":9},{"tipo":"Aeroporto","cia":"American Airlines","origem":"GRU","conexao":"","destino":"LHR","tarifaBase":1.35,"taxasCia":0,"cI":26,"vI":9},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"","destino":"YYZ","tarifaBase":2.7,"taxasCia":18,"cI":74,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"","destino":"YYZ","tarifaBase":1.95,"taxasCia":18,"cI":76,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"","destino":"YYZ","tarifaBase":1.9,"taxasCia":18,"cI":72,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"","destino":"YYZ","tarifaBase":2.05,"taxasCia":18,"cI":77,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"","destino":"YYZ","tarifaBase":2,"taxasCia":18,"cI":73,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"","destino":"YUL","tarifaBase":2.7,"taxasCia":18,"cI":74,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"","destino":"YUL","tarifaBase":1.95,"taxasCia":18,"cI":76,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"","destino":"YUL","tarifaBase":1.9,"taxasCia":18,"cI":72,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"","destino":"YUL","tarifaBase":2.05,"taxasCia":18,"cI":77,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"","destino":"YUL","tarifaBase":2,"taxasCia":18,"cI":73,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"YYZ","destino":"YVR","tarifaBase":2.35,"taxasCia":18,"cI":75,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"YYZ","destino":"YVR","tarifaBase":2.35,"taxasCia":18,"cI":71,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"YYZ","destino":"YYC","tarifaBase":2.35,"taxasCia":18,"cI":75,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"YYZ","destino":"YYC","tarifaBase":2.35,"taxasCia":18,"cI":71,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"YYZ","destino":"LHR","tarifaBase":1.55,"taxasCia":18,"cI":75,"vI":1},{"tipo":"Aeroporto","cia":"Air Canada","origem":"GRU","conexao":"YYZ","destino":"LHR","tarifaBase":1.45,"taxasCia":18,"cI":71,"vI":1},{"tipo":"Aeroporto","cia":"United","origem":"GIG","conexao":"","destino":"EWR","tarifaBase":1.5,"taxasCia":10,"cI":80,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GIG","conexao":"","destino":"EWR","tarifaBase":1.2,"taxasCia":10,"cI":79,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GIG","conexao":"","destino":"EWR","tarifaBase":1.5,"taxasCia":10,"cI":82,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GIG","conexao":"","destino":"EWR","tarifaBase":1.25,"taxasCia":10,"cI":81,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GIG","conexao":"","destino":"HNL","tarifaBase":1.65,"taxasCia":10,"cI":84,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GIG","conexao":"","destino":"HNL","tarifaBase":1.55,"taxasCia":10,"cI":83,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GIG","conexao":"","destino":"LAX","tarifaBase":1.8,"taxasCia":10,"cI":84,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GIG","conexao":"","destino":"LAX","tarifaBase":1.45,"taxasCia":10,"cI":83,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GIG","conexao":"","destino":"LAX","tarifaBase":1.45,"taxasCia":10,"cI":66,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GIG","conexao":"","destino":"EWR","tarifaBase":1.25,"taxasCia":10,"cI":28,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GIG","conexao":"","destino":"ICN","tarifaBase":1.8,"taxasCia":10,"cI":66,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GRU","conexao":"","destino":"EWR","tarifaBase":1.5,"taxasCia":10,"cI":80,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GRU","conexao":"","destino":"EWR","tarifaBase":1.2,"taxasCia":10,"cI":79,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GRU","conexao":"","destino":"EWR","tarifaBase":1.5,"taxasCia":10,"cI":82,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GRU","conexao":"","destino":"EWR","tarifaBase":1.25,"taxasCia":10,"cI":81,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GRU","conexao":"","destino":"HNL","tarifaBase":1.65,"taxasCia":10,"cI":84,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GRU","conexao":"","destino":"HNL","tarifaBase":1.55,"taxasCia":10,"cI":83,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GRU","conexao":"","destino":"LAX","tarifaBase":1.8,"taxasCia":10,"cI":84,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GRU","conexao":"","destino":"LAX","tarifaBase":1.45,"taxasCia":10,"cI":83,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GRU","conexao":"","destino":"LAX","tarifaBase":1.45,"taxasCia":10,"cI":66,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GRU","conexao":"","destino":"EWR","tarifaBase":1.25,"taxasCia":10,"cI":28,"vI":15},{"tipo":"Aeroporto","cia":"United","origem":"GRU","conexao":"","destino":"ICN","tarifaBase":1.8,"taxasCia":10,"cI":66,"vI":15},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GIG","conexao":"","destino":"AMS","tarifaBase":1.15,"taxasCia":0,"cI":68,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GIG","conexao":"","destino":"FRA","tarifaBase":1.15,"taxasCia":0,"cI":68,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GIG","conexao":"","destino":"CDG","tarifaBase":1.15,"taxasCia":0,"cI":68,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.15,"taxasCia":0,"cI":68,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GRU","conexao":"","destino":"FRA","tarifaBase":1.15,"taxasCia":0,"cI":68,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":1.15,"taxasCia":0,"cI":68,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GIG","conexao":"","destino":"FRA","tarifaBase":1.05,"taxasCia":0,"cI":2,"vI":20},{"tipo":"To Door","cia":"Lufthansa","origem":"GIG","conexao":"","destino":"FRA","tarifaBase":1.15,"taxasCia":0,"cI":89,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GIG","conexao":"","destino":"FRA","tarifaBase":1.15,"taxasCia":0,"cI":3,"vI":20},{"tipo":"To Door","cia":"Lufthansa","origem":"GIG","conexao":"","destino":"FRA","tarifaBase":1.25,"taxasCia":0,"cI":90,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GRU","conexao":"","destino":"FRA","tarifaBase":1.45,"taxasCia":0,"cI":4,"vI":20},{"tipo":"To Door","cia":"Lufthansa","origem":"GRU","conexao":"","destino":"FRA","tarifaBase":1.62,"taxasCia":0,"cI":91,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GRU","conexao":"","destino":"FRA","tarifaBase":1.75,"taxasCia":0,"cI":1,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GIG","conexao":"","destino":"PRG","tarifaBase":1.55,"taxasCia":0,"cI":10,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GIG","conexao":"","destino":"PRG","tarifaBase":1.45,"taxasCia":0,"cI":11,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GRU","conexao":"","destino":"PRG","tarifaBase":1.85,"taxasCia":0,"cI":10,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GRU","conexao":"","destino":"PRG","tarifaBase":1.7,"taxasCia":0,"cI":11,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GIG","conexao":"ITA","destino":"FCO","tarifaBase":0.94,"taxasCia":0,"cI":97,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GRU","conexao":"ITA","destino":"MXP","tarifaBase":0.97,"taxasCia":0,"cI":97,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GRU","conexao":"ITA","destino":"FRA","tarifaBase":1.2,"taxasCia":0,"cI":97,"vI":20},{"tipo":"Aeroporto","cia":"Lufthansa","origem":"GRU","conexao":"ITA","destino":"EU","tarifaBase":1.3,"taxasCia":0,"cI":98,"vI":20},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"AMS","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"AMS","tarifaBase":1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"AMS","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"AMS","tarifaBase":1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"","destino":"ATL","tarifaBase":1.1,"taxasCia":10,"cI":43,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"","destino":"ATL","tarifaBase":1.05,"taxasCia":10,"cI":42,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"","destino":"ATL","tarifaBase":1.15,"taxasCia":10,"cI":37,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"","destino":"ATL","tarifaBase":1.1,"taxasCia":10,"cI":36,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"BRU","tarifaBase":1.15,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"BRU","tarifaBase":1.1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"BRU","tarifaBase":1.15,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"BRU","tarifaBase":1.1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"CDG","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"CDG","tarifaBase":1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"CDG","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"CDG","tarifaBase":1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"FCO","tarifaBase":1.15,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"FCO","tarifaBase":1.1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"FCO","tarifaBase":1.15,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"FCO","tarifaBase":1.1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"FRA","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"FRA","tarifaBase":1.05,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"FRA","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"FRA","tarifaBase":1.05,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"","destino":"JFK","tarifaBase":1.1,"taxasCia":10,"cI":37,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"","destino":"JFK","tarifaBase":1.05,"taxasCia":10,"cI":36,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"LAX","tarifaBase":1.15,"taxasCia":10,"cI":41,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"LAX","tarifaBase":1.1,"taxasCia":10,"cI":40,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL/JFK","destino":"LAX","tarifaBase":1.15,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL/JFK","destino":"LAX","tarifaBase":1.1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"LHR","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"LHR","tarifaBase":1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"LHR","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"LHR","tarifaBase":1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"MAD","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"MAD","tarifaBase":1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"MAD","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"MAD","tarifaBase":1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"MIA","tarifaBase":1.15,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"MIA","tarifaBase":1.1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"MIA","tarifaBase":1.15,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"MIA","tarifaBase":1.1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"MXP","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GIG","conexao":"ATL","destino":"MXP","tarifaBase":1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"MXP","tarifaBase":1.1,"taxasCia":10,"cI":39,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"ATL","destino":"MXP","tarifaBase":1,"taxasCia":10,"cI":38,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"","destino":"JFK","tarifaBase":1.1,"taxasCia":10,"cI":86,"vI":2},{"tipo":"Aeroporto","cia":"Delta","origem":"GRU","conexao":"","destino":"JFK","tarifaBase":1.05,"taxasCia":10,"cI":85,"vI":2},{"tipo":"Aeroporto","cia":"Cargolux","origem":"VCP","conexao":"","destino":"LHR","tarifaBase":1.1,"taxasCia":0,"cI":26,"vI":19},{"tipo":"To Door","cia":"Cargolux","origem":"VCP","conexao":"","destino":"LHR","tarifaBase":1.25,"taxasCia":0,"cI":26,"vI":19},{"tipo":"To Door","cia":"Cargolux","origem":"VCP","conexao":"","destino":"AMS","tarifaBase":1,"taxasCia":0,"cI":69,"vI":19},{"tipo":"To Door","cia":"Cargolux","origem":"VCO","conexao":"","destino":"AMS","tarifaBase":0.9,"taxasCia":0,"cI":19,"vI":19},{"tipo":"Aeroporto","cia":"Air China","origem":"BEL","conexao":"","destino":"HKG","tarifaBase":2.8,"taxasCia":10,"cI":88,"vI":4},{"tipo":"Aeroporto","cia":"GOL","origem":"VIX","conexao":"GIG","destino":"JFK","tarifaBase":1.15,"taxasCia":35,"cI":96,"vI":18},{"tipo":"Aeroporto","cia":"GOL","origem":"REC","conexao":"","destino":"GRU","tarifaBase":0.47,"taxasCia":0,"cI":92,"vI":0},{"tipo":"Aeroporto","cia":"GOL","origem":"FOR","conexao":"","destino":"GRU","tarifaBase":0.47,"taxasCia":0,"cI":92,"vI":0},{"tipo":"Aeroporto","cia":"Swiss","origem":"GRU","conexao":"","destino":"GVA","tarifaBase":1.3,"taxasCia":90,"cI":7,"vI":17},{"tipo":"Aeroporto","cia":"Swiss","origem":"GRU","conexao":"","destino":"ZRH","tarifaBase":1.24,"taxasCia":90,"cI":8,"vI":17},{"tipo":"Aeroporto","cia":"Swiss","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.1,"taxasCia":90,"cI":7,"vI":17},{"tipo":"Aeroporto","cia":"Iberia","origem":"GRU","conexao":"","destino":"MAD","tarifaBase":0.77,"taxasCia":26,"cI":30,"vI":19},{"tipo":"Aeroporto","cia":"Iberia","origem":"GIG","conexao":"","destino":"MAD","tarifaBase":0.77,"taxasCia":26,"cI":30,"vI":19},{"tipo":"Aeroporto","cia":"Iberia","origem":"GRU","conexao":"","destino":"MAD","tarifaBase":0.97,"taxasCia":26,"cI":29,"vI":19},{"tipo":"Aeroporto","cia":"Iberia","origem":"GIG","conexao":"","destino":"MAD","tarifaBase":0.97,"taxasCia":26,"cI":29,"vI":19},{"tipo":"Aeroporto","cia":"TAP","origem":"BSB","conexao":"","destino":"LIS","tarifaBase":0.9,"taxasCia":20,"cI":12,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"BSB","conexao":"","destino":"LIS","tarifaBase":0.75,"taxasCia":20,"cI":13,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"CNF","conexao":"","destino":"LIS","tarifaBase":0.9,"taxasCia":20,"cI":12,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"CNF","conexao":"","destino":"LIS","tarifaBase":0.75,"taxasCia":20,"cI":13,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"SSA","conexao":"","destino":"LIS","tarifaBase":1.2,"taxasCia":20,"cI":6,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"SSA","conexao":"","destino":"OPO","tarifaBase":1.02,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"SSA","conexao":"","destino":"MAD","tarifaBase":1.2,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"SSA","conexao":"","destino":"FRA","tarifaBase":1.2,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"SSA","conexao":"","destino":"ORY","tarifaBase":1.2,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"SSA","conexao":"","destino":"LIS","tarifaBase":1.02,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"FOR","conexao":"","destino":"LIS","tarifaBase":1.2,"taxasCia":20,"cI":6,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"FOR","conexao":"","destino":"LIS","tarifaBase":1.02,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"FOR","conexao":"","destino":"OPO","tarifaBase":1.02,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"FOR","conexao":"","destino":"MAD","tarifaBase":1.2,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"FOR","conexao":"","destino":"FRA","tarifaBase":1.3,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"FOR","conexao":"","destino":"ORY","tarifaBase":1.2,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"REC","conexao":"","destino":"LIS","tarifaBase":1.02,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"REC","conexao":"","destino":"LHR","tarifaBase":1.2,"taxasCia":20,"cI":5,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"REC","conexao":"","destino":"OPO","tarifaBase":1.02,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"REC","conexao":"","destino":"MAD","tarifaBase":1.2,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"REC","conexao":"","destino":"FRA","tarifaBase":1.3,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"REC","conexao":"","destino":"ORY","tarifaBase":1.2,"taxasCia":20,"cI":0,"vI":12},{"tipo":"Aeroporto","cia":"TAP","origem":"GRU","conexao":"","destino":"LIS","tarifaBase":0.9,"taxasCia":20,"cI":12,"vI":13},{"tipo":"Aeroporto","cia":"TAP","origem":"GIG","conexao":"","destino":"LIS","tarifaBase":0.85,"taxasCia":20,"cI":12,"vI":13},{"tipo":"Aeroporto","cia":"TAP","origem":"GIG","conexao":"","destino":"OPO","tarifaBase":0.85,"taxasCia":20,"cI":12,"vI":13},{"tipo":"Aeroporto","cia":"Air France","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":0.95,"taxasCia":0,"cI":87,"vI":3},{"tipo":"Aeroporto","cia":"KLM","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.52,"taxasCia":0,"cI":14,"vI":21},{"tipo":"Aeroporto","cia":"KLM","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.38,"taxasCia":0,"cI":15,"vI":21},{"tipo":"Aeroporto","cia":"KLM","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.68,"taxasCia":0,"cI":16,"vI":21},{"tipo":"Aeroporto","cia":"KLM","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.58,"taxasCia":0,"cI":17,"vI":21},{"tipo":"Aeroporto","cia":"Air France","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":1.45,"taxasCia":0,"cI":14,"vI":21},{"tipo":"Aeroporto","cia":"Air France","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":1.28,"taxasCia":0,"cI":15,"vI":21},{"tipo":"Aeroporto","cia":"Air France","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":1.7,"taxasCia":0,"cI":16,"vI":21},{"tipo":"Aeroporto","cia":"Air France","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":1.48,"taxasCia":0,"cI":17,"vI":21},{"tipo":"Aeroporto","cia":"Air France","origem":"GRU","conexao":"CDG","destino":"LHR","tarifaBase":1.35,"taxasCia":0,"cI":95,"vI":21},{"tipo":"Aeroporto","cia":"KLM","origem":"GIG","conexao":"","destino":"AMS","tarifaBase":1.45,"taxasCia":0,"cI":14,"vI":21},{"tipo":"Aeroporto","cia":"KLM","origem":"GIG","conexao":"","destino":"AMS","tarifaBase":1.38,"taxasCia":0,"cI":15,"vI":21},{"tipo":"Aeroporto","cia":"Air France","origem":"GIG","conexao":"","destino":"CDG","tarifaBase":1.38,"taxasCia":0,"cI":14,"vI":21},{"tipo":"Aeroporto","cia":"Air France","origem":"FOR","conexao":"","destino":"CDG","tarifaBase":1.55,"taxasCia":0,"cI":15,"vI":21},{"tipo":"Aeroporto","cia":"KLM","origem":"FOR","conexao":"","destino":"AMS","tarifaBase":1.55,"taxasCia":0,"cI":15,"vI":21},{"tipo":"Aeroporto","cia":"Air France","origem":"SSA","conexao":"","destino":"CDG","tarifaBase":1.48,"taxasCia":0,"cI":15,"vI":21},{"tipo":"Aeroporto","cia":"Air France","origem":"FOR","conexao":"CDG","destino":"LHR","tarifaBase":1.5,"taxasCia":0,"cI":93,"vI":21},{"tipo":"Aeroporto","cia":"Air France","origem":"FOR","conexao":"CDG","destino":"FRA","tarifaBase":1.55,"taxasCia":0,"cI":93,"vI":21},{"tipo":"Aeroporto","cia":"Air France","origem":"SSA","conexao":"CDG","destino":"LHR","tarifaBase":1.45,"taxasCia":0,"cI":94,"vI":21},{"tipo":"Aeroporto","cia":"KLM","origem":"SSA","conexao":"","destino":"AMS","tarifaBase":1.48,"taxasCia":0,"cI":15,"vI":21},{"tipo":"Aeroporto","cia":"LATAM","origem":"BPS","conexao":"GRU","destino":"JFK","tarifaBase":1.74,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"BPS","conexao":"GRU","destino":"MIA","tarifaBase":1.56,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"JFK","tarifaBase":1.16,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"LAX","tarifaBase":1.53,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"MIA","tarifaBase":1.16,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"BOS","tarifaBase":1.16,"taxasCia":0,"cI":23,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"VIX","conexao":"GRU","destino":"JFK","tarifaBase":1.74,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"VIX","conexao":"GRU","destino":"MIA","tarifaBase":1.6,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"VIX","conexao":"GRU","destino":"LAX","tarifaBase":1.77,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"REC","conexao":"GRU","destino":"BOS","tarifaBase":1.47,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"GRU","destino":"BOS","tarifaBase":1.47,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"NAT","conexao":"GRU","destino":"BOS","tarifaBase":1.47,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"NAT","conexao":"GRU","destino":"JFK","tarifaBase":1.52,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"REC","conexao":"GRU","destino":"JFK","tarifaBase":1.52,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"GRU","destino":"JFK","tarifaBase":1.52,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"NAT","conexao":"GRU","destino":"LAX","tarifaBase":1.82,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"REC","conexao":"GRU","destino":"LAX","tarifaBase":1.77,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"GRU","destino":"LAX","tarifaBase":1.77,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"NAT","conexao":"GRU","destino":"MIA","tarifaBase":1.47,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"REC","conexao":"GRU","destino":"MIA","tarifaBase":1.47,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"GRU","destino":"MIA","tarifaBase":1.47,"taxasCia":0,"cI":18,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"BEL/NAT/REC","conexao":"GRU","destino":"BOS","tarifaBase":1.32,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"BEL/NAT/REC","conexao":"GRU","destino":"JFK","tarifaBase":1.37,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"BEL/NAT/REC","conexao":"GRU","destino":"LAX","tarifaBase":1.69,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"BEL/NAT/REC/FOR","conexao":"GRU","destino":"MIA","tarifaBase":1.32,"taxasCia":0,"cI":21,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"REC","conexao":"GRU","destino":"MIA","tarifaBase":1.27,"taxasCia":0,"cI":22,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"","destino":"FRA","tarifaBase":1.27,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"","destino":"MXP","tarifaBase":1.07,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"","destino":"FCO","tarifaBase":0.87,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"","destino":"LIS","tarifaBase":0.97,"taxasCia":0,"cI":61,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"GRU","destino":"LIS","tarifaBase":0.92,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"GRU","destino":"LHR","tarifaBase":1.43,"taxasCia":0,"cI":57,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"GRU","destino":"BCN","tarifaBase":1.02,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"GRU","destino":"MAD","tarifaBase":1.02,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"GRU","destino":"CDG","tarifaBase":1.17,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"FOR","conexao":"","destino":"LIS","tarifaBase":0.97,"taxasCia":0,"cI":60,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"MXP","tarifaBase":0.97,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"FCO","tarifaBase":0.77,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"LIS","tarifaBase":0.82,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"LIS","tarifaBase":0.72,"taxasCia":0,"cI":70,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"LHR","tarifaBase":1.25,"taxasCia":0,"cI":56,"vI":7},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"BCN","tarifaBase":0.92,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"MAD","tarifaBase":0.92,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":1.02,"taxasCia":0,"cI":58,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":1.07,"taxasCia":0,"cI":59,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":0.95,"taxasCia":0,"cI":58,"vI":6},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":0.95,"taxasCia":0,"cI":59,"vI":6},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"FRA","tarifaBase":1.32,"taxasCia":0,"cI":63,"vI":6},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"FRA","tarifaBase":1.22,"taxasCia":0,"cI":64,"vI":6},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"FRA","tarifaBase":1.22,"taxasCia":0,"cI":56,"vI":6},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.28,"taxasCia":0,"cI":64,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.28,"taxasCia":0,"cI":56,"vI":16},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"BOS","tarifaBase":1.05,"taxasCia":0,"cI":56,"vI":16},{"tipo":"To Door","cia":"LATAM","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.77,"taxasCia":0,"cI":56,"vI":5},{"tipo":"To Door","cia":"LATAM","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.14,"taxasCia":0,"cI":65,"vI":5},{"tipo":"To Door","cia":"LATAM","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.14,"taxasCia":0,"cI":55,"vI":5},{"tipo":"To Door","cia":"LATAM","origem":"GRU","conexao":"CDG","destino":"AMS","tarifaBase":1.22,"taxasCia":0,"cI":65,"vI":5},{"tipo":"To Door","cia":"LATAM","origem":"GRU","conexao":"CDG","destino":"AMS","tarifaBase":1.22,"taxasCia":0,"cI":55,"vI":5},{"tipo":"To Door","cia":"LATAM","origem":"GRU","conexao":"BRU","destino":"AMS","tarifaBase":1.15,"taxasCia":0,"cI":62,"vI":5},{"tipo":"To Door","cia":"LATAM","origem":"GRU","conexao":"BRU","destino":"AMS","tarifaBase":1.15,"taxasCia":0,"cI":65,"vI":5},{"tipo":"To Door","cia":"LATAM","origem":"GRU","conexao":"BRU","destino":"AMS","tarifaBase":0.95,"taxasCia":0,"cI":55,"vI":5},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"FRA","tarifaBase":1.57,"taxasCia":0,"cI":45,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"FRA","tarifaBase":1.47,"taxasCia":0,"cI":46,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"FRA","tarifaBase":1.47,"taxasCia":0,"cI":44,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"MXP","tarifaBase":1.37,"taxasCia":0,"cI":45,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"MXP","tarifaBase":1.27,"taxasCia":0,"cI":46,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"MXP","tarifaBase":1.27,"taxasCia":0,"cI":44,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"FCO","tarifaBase":1.17,"taxasCia":0,"cI":45,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"FCO","tarifaBase":1.07,"taxasCia":0,"cI":46,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"FCO","tarifaBase":1.07,"taxasCia":0,"cI":44,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"LIS","tarifaBase":1.22,"taxasCia":0,"cI":45,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"LIS","tarifaBase":1.12,"taxasCia":0,"cI":46,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"LIS","tarifaBase":1.12,"taxasCia":0,"cI":44,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"BCN","tarifaBase":1.32,"taxasCia":0,"cI":45,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"BCN","tarifaBase":1.22,"taxasCia":0,"cI":46,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"BCN","tarifaBase":1.22,"taxasCia":0,"cI":44,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"MAD","tarifaBase":1.32,"taxasCia":0,"cI":45,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"MAD","tarifaBase":1.22,"taxasCia":0,"cI":46,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"MAD","tarifaBase":1.22,"taxasCia":0,"cI":44,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":1.47,"taxasCia":0,"cI":45,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":1.37,"taxasCia":0,"cI":46,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"CDG","tarifaBase":1.37,"taxasCia":0,"cI":44,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"LHR","tarifaBase":1.57,"taxasCia":0,"cI":45,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"LHR","tarifaBase":1.47,"taxasCia":0,"cI":46,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"LHR","tarifaBase":1.47,"taxasCia":0,"cI":44,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.48,"taxasCia":0,"cI":46,"vI":0},{"tipo":"Aeroporto","cia":"LATAM","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.48,"taxasCia":0,"cI":44,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"FRA","tarifaBase":1.35,"taxasCia":0,"cI":52,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"FRA","tarifaBase":1.3,"taxasCia":0,"cI":54,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"FRA","tarifaBase":1.25,"taxasCia":0,"cI":48,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"FRA","tarifaBase":1.25,"taxasCia":0,"cI":50,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"LHR","tarifaBase":1.59,"taxasCia":0,"cI":52,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"LHR","tarifaBase":1.23,"taxasCia":0,"cI":54,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"LHR","tarifaBase":1.12,"taxasCia":0,"cI":48,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"LHR","tarifaBase":1.12,"taxasCia":0,"cI":50,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"CDG","tarifaBase":1.33,"taxasCia":0,"cI":52,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"CDG","tarifaBase":1.2,"taxasCia":0,"cI":54,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"CDG","tarifaBase":1.22,"taxasCia":0,"cI":48,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"CDG","tarifaBase":1.22,"taxasCia":0,"cI":50,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"AMS","tarifaBase":1.25,"taxasCia":0,"cI":52,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"AMS","tarifaBase":1.3,"taxasCia":0,"cI":54,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"AMS","tarifaBase":1.25,"taxasCia":0,"cI":48,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"AMS","tarifaBase":1.25,"taxasCia":0,"cI":50,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"LUX","tarifaBase":1.28,"taxasCia":0,"cI":52,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"LUX","tarifaBase":1.18,"taxasCia":0,"cI":54,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"LUX","tarifaBase":1.12,"taxasCia":0,"cI":48,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"LUX","tarifaBase":1.12,"taxasCia":0,"cI":50,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"BRU","tarifaBase":1.07,"taxasCia":0,"cI":51,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"BRU","tarifaBase":1.07,"taxasCia":0,"cI":53,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"BRU","tarifaBase":1.12,"taxasCia":0,"cI":47,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"BRU","tarifaBase":1.12,"taxasCia":0,"cI":49,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"RTM/AMS","tarifaBase":2,"taxasCia":0,"cI":31,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"RTM/AMS","tarifaBase":1.25,"taxasCia":0,"cI":34,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"RTM/AMS","tarifaBase":1.14,"taxasCia":0,"cI":35,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"RTM/AMS","tarifaBase":1.09,"taxasCia":0,"cI":32,"vI":0},{"tipo":"To Door","cia":"LATAM","origem":"VCP","conexao":"","destino":"RTM/AMS","tarifaBase":1.04,"taxasCia":0,"cI":33,"vI":0},{"tipo":"Aeroporto","cia":"Air Europa","origem":"GRU","conexao":"","destino":"MAD","tarifaBase":1.4,"taxasCia":5,"cI":10,"vI":2},{"tipo":"Aeroporto","cia":"Air Europa","origem":"GRU","conexao":"","destino":"MAD","tarifaBase":1.3,"taxasCia":5,"cI":11,"vI":2},{"tipo":"Aeroporto","cia":"Air Europa","origem":"GRU","conexao":"","destino":"MAD","tarifaBase":0.7,"taxasCia":5,"cI":9,"vI":2},{"tipo":"Aeroporto","cia":"Air Europa","origem":"SSA","conexao":"","destino":"MAD","tarifaBase":1.4,"taxasCia":5,"cI":10,"vI":2},{"tipo":"Aeroporto","cia":"Air Europa","origem":"SSA","conexao":"","destino":"MAD","tarifaBase":1.3,"taxasCia":5,"cI":11,"vI":2},{"tipo":"Aeroporto","cia":"Air Europa","origem":"SSA","conexao":"","destino":"MAD","tarifaBase":1.05,"taxasCia":5,"cI":9,"vI":2},{"tipo":"Aeroporto","cia":"Air Europa","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.6,"taxasCia":5,"cI":10,"vI":2},{"tipo":"Aeroporto","cia":"Air Europa","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.4,"taxasCia":5,"cI":11,"vI":2},{"tipo":"Aeroporto","cia":"Air Europa","origem":"GRU","conexao":"","destino":"AMS","tarifaBase":1.3,"taxasCia":5,"cI":9,"vI":2},{"tipo":"Aeroporto","cia":"Air Europa","origem":"SSA","conexao":"","destino":"AMS","tarifaBase":1.6,"taxasCia":5,"cI":10,"vI":2},{"tipo":"Aeroporto","cia":"Air Europa","origem":"SSA","conexao":"","destino":"AMS","tarifaBase":1.4,"taxasCia":5,"cI":11,"vI":2},{"tipo":"Aeroporto","cia":"Air Europa","origem":"SSA","conexao":"","destino":"AMS","tarifaBase":1.2,"taxasCia":5,"cI":9,"vI":2},{"tipo":"Aeroporto","cia":"Azul","origem":"REC","conexao":"","destino":"FLL","tarifaBase":1.3,"taxasCia":10,"cI":25,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"VCP","conexao":"","destino":"FLL","tarifaBase":1.3,"taxasCia":10,"cI":25,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"FOR","conexao":"","destino":"MIA","tarifaBase":1.3,"taxasCia":10,"cI":25,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"BEL","conexao":"","destino":"MIA","tarifaBase":1.3,"taxasCia":10,"cI":25,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"NAT","conexao":"","destino":"MIA","tarifaBase":1.3,"taxasCia":10,"cI":25,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"BPS","conexao":"","destino":"MIA","tarifaBase":1.3,"taxasCia":10,"cI":25,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"VIX","conexao":"","destino":"MIA","tarifaBase":1.5,"taxasCia":10,"cI":25,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"CNF","conexao":"","destino":"MIA","tarifaBase":1.2,"taxasCia":10,"cI":25,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"VCP","conexao":"","destino":"MIA","tarifaBase":1.2,"taxasCia":10,"cI":25,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"FOR","conexao":"","destino":"MIA","tarifaBase":1.5,"taxasCia":10,"cI":20,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"BEL","conexao":"","destino":"MIA","tarifaBase":1.5,"taxasCia":10,"cI":20,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"NAT","conexao":"","destino":"MIA","tarifaBase":1.5,"taxasCia":10,"cI":20,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"BPS","conexao":"","destino":"MIA","tarifaBase":1.5,"taxasCia":10,"cI":20,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"REC","conexao":"","destino":"MIA","tarifaBase":1.5,"taxasCia":10,"cI":20,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"VIX","conexao":"","destino":"MIA","tarifaBase":1.5,"taxasCia":10,"cI":20,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"REC","conexao":"","destino":"MAD","tarifaBase":1.1,"taxasCia":10,"cI":67,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"VCP","conexao":"","destino":"LIS","tarifaBase":0.75,"taxasCia":10,"cI":27,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"VCP","conexao":"","destino":"OPO","tarifaBase":0.75,"taxasCia":10,"cI":27,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"REC","conexao":"","destino":"OPO","tarifaBase":0.75,"taxasCia":10,"cI":66,"vI":14},{"tipo":"Aeroporto","cia":"Azul","origem":"REC","conexao":"","destino":"MAD","tarifaBase":1.05,"taxasCia":10,"cI":66,"vI":14}];
 const SEED_COND = ["","Aeroporto FRA · Figo/frutas leves (pallet Faixa +400KG) · Q300","Aeroporto FRA · Seg,Ter,Qui,Sex · a partir Q300","Aeroporto FRA · Sáb,Dom · a partir Q300","Aeroporto FRA · diário","Atualizada 01/07","Atualizada 01/07 · código de destino incerto no print ('LIR') — confirmar se é LIS","Faixa +1000KG","Faixa +500KG","Faixa Q1000","Faixa Q300","Faixa Q500","Faixa mín. 1000kg","Faixa mín. 1000kg (2ª faixa)","Fresh+2/25 · Faixa +300KG","Fresh+2/25 · Faixa +500KG","Fresh+2/48 · Faixa +300KG","Fresh+2/48 · Faixa +500KG","Produto: ATUM","Produto: Abacate","Produto: Atum · Faixa +500KG","Produto: COSTEIRO","Produto: COSTEIRO BM","Produto: COSTEIRO · Exportador VILLA (nota especial)","Produto: Costeiro","Produto: Costeiro · Faixa +500KG","Produto: Fruta","Produto: Fruta (destino LIS/OPO) · Faixa +1000KG","Produto: Fruta (voo direto EWR/IAH/ORD/IAD) · Faixa +1000KG","Produto: Fruta Leve","Produto: Fruta Pesada","Produto: Fruta abacate TO DOOR TORRES · Faixa +1 TON · Transit: D+2","Produto: Fruta abacate TO DOOR TORRES · Faixa +10 TONS · Transit: D+2","Produto: Fruta abacate TO DOOR TORRES · Faixa +15 TONS · Transit: D+2","Produto: Fruta abacate TO DOOR TORRES · Faixa +3 TONS · Transit: D+2","Produto: Fruta abacate TO DOOR TORRES · Faixa +6 TONS · Transit: D+2","Produto: Fruta e Gengibre · Freq: Diário · Transit: 1 dia · Faixa +1000KG","Produto: Fruta e Gengibre · Freq: Diário · Transit: 1 dia · Faixa +500KG","Produto: Fruta e Gengibre · Freq: Diário · Transit: 2 a 3 dias · Faixa +1000KG","Produto: Fruta e Gengibre · Freq: Diário · Transit: 2 a 3 dias · Faixa +500KG","Produto: Fruta e Gengibre · Freq: Diário · Transit: 2 dias · Faixa +1000KG","Produto: Fruta e Gengibre · Freq: Diário · Transit: 2 dias · Faixa +500KG","Produto: Fruta e Gengibre · Freq: Seg, Ter, Qui e Sáb · Transit: 1 dia · Faixa +1000KG","Produto: Fruta e Gengibre · Freq: Seg, Ter, Qui e Sáb · Transit: 1 dia · Faixa +500KG","Produto: Fruta leve ou delicada · Faixa +1000KG","Produto: Fruta leve ou delicada · Faixa +300KG","Produto: Fruta leve ou delicada · Faixa +500KG","Produto: Fruta pesada (mamão e manga) · Faixa +10 TONS · Transit: D+1","Produto: Fruta pesada (mamão e manga) · Faixa +10 TONS · Transit: D+2","Produto: Fruta pesada (mamão e manga) · Faixa +15 TONS · Transit: D+1","Produto: Fruta pesada (mamão e manga) · Faixa +15 TONS · Transit: D+2","Produto: Fruta pesada (mamão e manga) · Faixa +3 TONS · Transit: D+1","Produto: Fruta pesada (mamão e manga) · Faixa +3 TONS · Transit: D+2","Produto: Fruta pesada (mamão e manga) · Faixa +6 TONS · Transit: D+1","Produto: Fruta pesada (mamão e manga) · Faixa +6 TONS · Transit: D+2","Produto: Fruta pesada · Faixa +10.000KG","Produto: Fruta pesada · Faixa +1000KG","Produto: Fruta pesada · Faixa +1000KG · Atualizada 01/07 (mesmo valor 500 e 1000kg)","Produto: Fruta pesada · Faixa +1000KG · Segunda a sexta","Produto: Fruta pesada · Faixa +1000KG · Sábado e domingo","Produto: Fruta pesada · Faixa +1000KG · rota direta (sem conexão)","Produto: Fruta pesada · Faixa +1000KG · sem conexão (direto)","Produto: Fruta pesada · Faixa +3000KG","Produto: Fruta pesada · Faixa +300KG","Produto: Fruta pesada · Faixa +500KG","Produto: Fruta pesada · Faixa +6000KG","Produto: Fruta · Faixa +1000KG","Produto: Fruta · Faixa +500KG","Produto: Gengibre","Produto: Gengibre / Fruta Pesada","Produto: Limão · Faixa +1000KG","Produto: NN · Faixa +1000KG","Produto: NN · Faixa +1000KG · Seg a Sex","Produto: NN · Faixa +1000KG · Sáb e Dom","Produto: NN · Faixa +300KG","Produto: NN · Faixa +500KG","Produto: NN · Faixa +500KG · Seg a Sex","Produto: NN · Faixa +500KG · Sáb e Dom","Produto: Peixe NE · Alternativas: GOL Costeiro USD 0,45 / GOL Atum USD 0,47","Produto: Pescado Villa · Faixa +1000KG","Produto: Pescado Villa · Faixa +500KG","Produto: Pescado outros exportadores (voo direto EWR/IAH/ORD/IAD) · Faixa +1000KG","Produto: Pescado outros exportadores (voo direto EWR/IAH/ORD/IAD) · Faixa +500KG","Produto: Pescado outros exportadores · Faixa +1000KG","Produto: Pescado outros exportadores · Faixa +500KG","Produto: Pescado · Freq: Diário · Transit: 1 dia · Faixa +1000KG","Produto: Pescado · Freq: Diário · Transit: 1 dia · Faixa +500KG","Promoção exclusiva Abacate e Limão (Fresh+2/+25) · embarques >1000kg · seg a sex · válido 06/07/2026 a 31/08/2026","Rota completa BEL/GRU/MAD/PEK/HKG · Transit ~5 dias · Faixa +300/+500/+1000/+2000KG (mesmo valor)","To door Europa central · Seg,Ter,Qui,Sex · a partir Q300","To door Europa central · Sáb,Dom · a partir Q300","To door Europa central · diário · Q1000 (Q300=2,00/Q500=1,90/Q1000=1,62)","Trecho REC/FOR x GRU · também referido como 'GOL Atum' na tarifa da American","Via CDG (Fortaleza sempre via CDG) · Fresh+2/25 · Faixa +500KG","Via CDG (Salvador sempre via CDG) · Fresh+2/25 · Faixa +500KG","Via CDG · Fresh+2/25 · Faixa +300KG","Via GIG (conexão doméstica + internacional G3 7000, dom/qua/sex) · Faixa +500KG NN","Via ITA","Via ITA (destino genérico Europa)"], SEED_VAL = ["","01/07/2026 a 31/08/2026","01/08/2026 a 31/08/2026","06/07/2026 a 31/08/2026","15/10/2025 a 31/10/2025","A partir de 01/06/2026","A partir de 01/08/2026","A partir de 16/05/2026","Mín. 1000 kg · a partir de 05/04/2026","Mín. 1000 kg · a partir de 06/04/2026","Mín. 500 kg","Mín. 500 kg · a partir de 01/01/2026","a partir de 20/05/2026","a partir de 27/04/2026","atualizadas 01/04/2026","atualizadas 01/08/2026","atualizadas 06/08/2026","atualizado 13/04/2026","trecho 20/07/2026","vigente 01/04/2026","vigente 06/08/2026","vigente 14/05/2026"];   // the base tariffs repeat these texts: stored once, restored here (desembaraco and armazenagem are 0 in all of them)
 SEED_RATES.forEach(r => { if ('cI' in r){ r.condicao = SEED_COND[r.cI]; delete r.cI; } if ('vI' in r){ r.validade = SEED_VAL[r.vI]; delete r.vI; } r.desembaraco = 0; r.armazenagem = 0; });
 
 function seedRateStableKey(seed){
-  // A key based on the seed's OWN fixed content — never changes, regardless of what you later
   const raw = [seed.cia, seed.origem, seed.destino, Number(seed.tarifaBase).toFixed(2), seed.condicao].join('|');
   let h = 0;
   for (let i = 0; i < raw.length; i++) h = ((h << 5) - h + raw.charCodeAt(i)) | 0;
@@ -1086,7 +1074,6 @@ async function mergeSeedRates(preFetchedMergedKeys){
   let changed = false;
   let keysChanged = false;
   if (mergedKeys === null){
-    // First time running this — backfill using the OLD "does a matching rate currently exist"
     mergedKeys = [];
     SEED_RATES.forEach(seed => {
       const exists = ratesCache.some(r => r.cia === seed.cia && r.origem === seed.origem && r.destino === seed.destino && Math.abs(r.tarifaBase - seed.tarifaBase) < 0.001 && r.condicao === seed.condicao);
@@ -1113,12 +1100,10 @@ async function loadRatesCache(){
   ratesCache = rates;
   let needsSave = false;
 
-  // One-time cleanup: remove old Azul entries that had a guessed/wrong weight-tier assumption,
   const before = ratesCache.length;
   ratesCache = ratesCache.filter(r => !(r.cia === 'Azul' && (r.condicao || '').includes('confirmar com a Carol')));
   if (ratesCache.length !== before) needsSave = true;
 
-  // One-time fix: normalize old "<300kg"/"<500kg" notation (Air France / KLM) to the same
   ratesCache.forEach(r => {
     if (r.condicao && /<\d+kg/i.test(r.condicao)){
       r.condicao = r.condicao.replace(/<(\d+)kg/gi, (m, n) => `Faixa +${n}KG`);
@@ -1126,7 +1111,6 @@ async function loadRatesCache(){
     }
   });
 
-  // Repair pass: if a saved rate lost its weight-tier tag (e.g. from an earlier edit that
   ratesCache.forEach(r => {
     if (r._healed) return;
     const hasFaixa = /Faixa\s*:?\s*(Q|\+)?\s*[\d.,]+/i.test(r.condicao || '') || /[\d.,]+\s*(KG|TONS?)\b/i.test(r.condicao || '');
@@ -1145,7 +1129,6 @@ async function loadRatesCache(){
   if (currentNav === 'cottar' && ctMode === 'tarifas') refreshRatesList();
 }
 
-// ---- No-show policies per CIA (kept separate from the rate cards, shown as a notes panel) ----
 async function getNoShowNotes(){
   try{
     const v = await backendGet('hevile_noshow_notes');
@@ -1188,7 +1171,6 @@ async function mergeSeedNoShow(){
 }
 async function loadNoShowCache(){
   noShowCache = await getNoShowNotes();
-  // One-time cleanup: earlier seed texts had CIA fees mixed into the no-show note; now that
   let cleaned = false;
   const FEE_MARKER = /Taxas gerais:|Taxas:\s*AWC|Taxa de CC USD/i;
   noShowCache.forEach(n => {
@@ -1201,7 +1183,6 @@ async function loadNoShowCache(){
   await mergeSeedNoShow();
 }
 
-// ---- Structured named fees per CIA (AWC, CCC, CCA, etc.) — shown broken out on rate cards ----
 async function getCiaFees(){
   try{
     const v = await backendGet('hevile_cia_fees');
@@ -1257,7 +1238,6 @@ async function mergeSeedCiaFees(){
       changed = true;
     }
   });
-  // Safety net: if the same CIA+nome ever ends up listed twice (e.g. from an older file
   const byKey = {};
   ciaFeesCache.forEach(f => {
     const k = f.cia + '|' + f.nome;
@@ -1279,7 +1259,6 @@ async function loadCiaFeesCache(){
 
 let editingRateId = null;
 
-// ---- Contatos das CIAs (nome, cargo, telefone, e-mail por companhia aérea) ----
 let ciaContactsCache = [];
 async function getCiaContacts(){
   try{
@@ -1383,7 +1362,6 @@ function openCiaContactForm(contact){
   };
 }
 
-// ---- Reuniões com CIAs — mesma ideia da "Reunião em Feira", mas pra companhia aérea em vez
 let ciaMeetingsCache = [];
 async function getCiaMeetings(){
   try{
@@ -1459,7 +1437,6 @@ function openCiaMeetingForm(meeting){
   };
 }
 
-// ---- Fee rules: WHEN does each CIA fee enter a quote? --------------------------------------
 const DEFAULT_FEE_RULES = { doc: 'any', eawb: 'any', pagamento: 'any', conexaoNacional: 'any', conexao: 'any', produtos: [], padrao: true };
 function normTxt(s){ return (s == null ? '' : String(s)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 const RULE_PRODUCT_WORDS = ['lagosta', 'animal vivo', 'atum', 'pescado', 'peixe', 'gengibre', 'fruta', 'flores'];
@@ -1492,7 +1469,6 @@ function ruleSummary(g){
   if (g.padrao === false) p.push('só quando solicitado');
   return p.join(' · ');
 }
-// Does this fee enter THIS rate, given the answers to the quote questions? -> { ok, reason }
 function feeApplies(fee, rate, a){
   const g = getFeeRules(fee);
   if (g.doc !== 'any' && g.doc !== a.doc) return { ok: false, reason: g.doc === 'house' ? 'só quando é House (HAWB)' : 'só quando é Master direto' };
@@ -1716,7 +1692,6 @@ function openNoShowForm(note){
   };
 }
 
-// Best-effort Portuguese -> English for the product name shown in the English PDF. Uses the app's
 const PRODUCT_EN_EXTRA = [
   ['fruta leve ou delicada', 'Soft Fruit'], ['fruta pesada', 'Heavy Fruit'], ['fruta leve', 'Soft Fruit'], ['batata doce', 'Sweet Potatoes'],
   ['gengibre', 'Ginger'], ['abacate', 'Avocado'],
@@ -1737,14 +1712,12 @@ function translateProductToEn(text){
   return out.replace(/\s+e\s+/g, ' and ');
 }
 
-// Returns the product a rate refers to — from the dedicated field if set, or by pulling
 function getEffectiveProduto(r){
   if (r.produto) return r.produto;
   const m = (r.condicao || '').match(/Produto:\s*([^·]+)/i);
   return m ? m[1].trim() : '';
 }
 
-// ---- Edit a WHOLE route card at once: route data, every weight tier, variations, schedule, flight frequency ----
 function coarseRouteKey(r){ return [r.cia, r.tipo, r.origem, r.conexao, r.destino].join('|'); }
 function buildCondicao(produto, obs, num, unit){
   const parts = [];
@@ -1777,12 +1750,10 @@ function wireDayChips(root){
   });
 }
 
-// ---- Product picker: fixed options (PT + EN), several can be ticked; anything else goes in "Outro" ----
 const PRODUCT_OPTIONS = [
   { pt: 'Fruta Leve', en: 'Soft Fruit' }, { pt: 'Fruta Pesada', en: 'Heavy Fruit' }, { pt: 'Limão', en: 'Limes' },
   { pt: 'Gengibre', en: 'Ginger' }, { pt: 'Abacate', en: 'Avocado' }, { pt: 'Batata Doce', en: 'Sweet Potatoes' }, { pt: 'Lichia', en: 'Lychee' }
 ];
-// Splits "Limão + Abacate", "Gengibre / Fruta Pesada" or "Fruta e Gengibre" into its fruits — but never inside
 function splitProductParts(str){
   const s = String(str || ''), parts = [];
   let depth = 0, cur = '', i = 0;
@@ -1798,7 +1769,6 @@ function splitProductParts(str){
   parts.push(cur.trim());
   return parts.filter(Boolean);
 }
-// Same fruit written twice (any case/spacing) is shown once: "Fruta Pesada + Gengibre / Fruta Pesada" -> "Fruta Pesada + Gengibre"
 function dedupeProductParts(parts){
   const seen = new Set();
   return parts.filter(p => { const k = normTxt(p).replace(/\s+/g, ' ').trim(); if (!k || seen.has(k)) return false; seen.add(k); return true; });
@@ -1807,7 +1777,6 @@ function cleanProductText(str){
   const parts = splitProductParts(str);
   return parts.length > 1 ? dedupeProductParts(parts).join(' + ') : String(str || '').trim();
 }
-// The product text reduced to the fruits that were asked for ("Fruta Pesada + Gengibre", asking Fruta Pesada -> "Fruta Pesada")
 function shownProductText(full, filterList){
   if (!full) return full;
   const parts = dedupeProductParts(splitProductParts(full));
@@ -1829,7 +1798,6 @@ function productChipsHtml(selected){
     return `<label class="variety-chip${on ? ' selected' : ''}" style="${on ? CHIP_ON : 'cursor:pointer;'}"><input type="checkbox" class="pp-chip" value="${attrEsc(o.pt)}" ${on ? 'checked' : ''} style="display:none;"> ${o.pt} <span style="font-weight:normal; opacity:.6; font-size:10.5px;">· ${o.en}</span></label>`;
   }).join('');
 }
-// A product from before the fixed list (Pescado, Costeiro, "Fruta leve ou delicada"...) is kept as a dashed tag
 function legacyProductChipHtml(text){
   return `<label class="variety-chip selected" title="Produto antigo (fora da lista) — clique pra tirar" style="${CHIP_ON} border-style:dashed;"><input type="checkbox" class="pp-legacy" value="${attrEsc(text)}" checked style="display:none;"> ${qbEsc(text)} <span style="opacity:.6;">✕</span></label>`;
 }
@@ -1842,7 +1810,6 @@ function readProductPicker(root){
   return dedupeProductParts([...root.querySelectorAll('.pp-chip:checked, .pp-legacy:checked')].map(i => i.value)).join(' + ');
 }
 
-// Deletes a whole route (every weight tier and variation of that CIA/route/product) after confirming
 async function deleteWholeRoute(seedId){
   const seed = ratesCache.find(r => r.id === seedId);
   if (!seed) return false;
@@ -1862,7 +1829,6 @@ function openRouteEditor(group){
   const first = group[0];
   const byWeight = (a, b) => parseCondicao(a.condicao).faixaSortKey - parseCondicao(b.condicao).faixaSortKey;
 
-  // Fields that can legitimately differ between tiers: show the shared value, or leave blank when they
   const sharedOf = (rs, key) => {
     const vals = [...new Set(rs.map(r => r[key]).filter(v => v !== undefined && v !== null && v !== '' && v !== 0))];
     return { value: vals.length === 1 ? vals[0] : '', varies: vals.length > 1 };
@@ -1879,7 +1845,6 @@ function openRouteEditor(group){
     return `<input type="${g[1]}" ${g[2] ? `step="${g[2]}"` : ''} id="re_${key}" data-init="${attrEsc(s.value)}" value="${attrEsc(s.value)}" placeholder="${attrEsc(s.varies ? g[3] + ' — varia entre as faixas; em branco = manter' : g[3])}">`;
   };
 
-  // One block per tariff = fruit (+ optional variation like "Seg a Sex") with its weight tiers
   const blocksMap = {};
   group.forEach(r => { const k = cleanProductText(getEffectiveProduto(r)) + '\u0001' + parseCondicao(r.condicao).obs + '\u0001' + (r.diasSemana || []).join(','); (blocksMap[k] = blocksMap[k] || []).push(r); });
   const blocks = Object.values(blocksMap).map(rs => ({
@@ -2028,7 +1993,6 @@ function openRouteEditor(group){
     const removed = group.filter(r => !keep.has(r.id));
     if (removed.length && !confirm(`Isso vai remover ${removed.length} faixa(s) dessa rota. Continuar?`)) return;
 
-    // only the shared fields that were actually changed here get written to every tier
     const changed = {};
     GLOBALS.forEach(([key, type]) => {
       const el = document.getElementById('re_' + key);
@@ -2047,7 +2011,6 @@ function openRouteEditor(group){
       const tpl = ratesCache.find(r => r.id === v.tpl) || group[0];
       v.rows.forEach(row => {
         const patch = { ...routeCommon, ...changed, produto: v.produto, tarifaBase: row.tarifa, condicao: buildCondicao(v.produto, v.obs, row.faixa, row.unit), diasSemana: v.dias, obsEn: (v.obs !== v.obsInit && v.obsEn === v.obsEnInit) ? '' : v.obsEn };
-        // an old English override only survives while the product is unchanged
         if (v.produto !== v.prodInit || !v.tpl) patch.produtoEn = '';
         if (row.id){ const r = ratesCache.find(x => x.id === row.id); if (r) Object.assign(r, patch); }
         else ratesCache.push({ ...JSON.parse(JSON.stringify(tpl)), id: newId(), ...patch });
@@ -2061,10 +2024,8 @@ function openRouteEditor(group){
   };
 }
 
-// ---- Flight frequency (days the CIA flies a route) ----
 const WEEK_PT = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
 const WEEK_EN = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-// 4+ consecutive days -> "Seg–Sex"; all seven -> "Diário"/"Daily"; otherwise each day ("Seg, Qua, Sex, Sáb, Dom")
 function formatFlightFrequency(days, lang){
   if (!days || !days.length) return '';
   const idx = WEEK_PT.map((d, i) => days.includes(d) ? i : -1).filter(i => i >= 0);
@@ -2081,7 +2042,6 @@ function formatFlightFrequency(days, lang){
   }
   return parts.join(', ');
 }
-// Same key the Tarifas cards use to group weight tiers of one route
 function routeKeyOf(r){
   const { obs } = parseCondicao(r.condicao);
   return [r.cia, r.tipo, r.origem, r.conexao, r.destino, getEffectiveProduto(r), obs, (r.diasSemana || []).join(',')].join('|');
@@ -2105,7 +2065,6 @@ function rateCardGroup(group){
       </span>
     </div>`;
   };
-  // Weight tiers of one route can come in several "variations" (the observation differs: Seg a Sex /
   const blocksMap = {};
   group.forEach(r => { const k = cleanProductText(getEffectiveProduto(r)) + '\u0001' + parseCondicao(r.condicao).obs + '\u0001' + (r.diasSemana || []).join(','); (blocksMap[k] = blocksMap[k] || []).push(r); });
   const variants = Object.values(blocksMap).map(rs => ({
@@ -2115,7 +2074,6 @@ function rateCardGroup(group){
   const multi = variants.length > 1;
   const multiProd = new Set(variants.map(v => v.produto)).size > 1;
   const addTierBtn = (r) => `<div style="text-align:right; margin-top:4px;"><button class="rate-add-tier" data-id="${r.id}" title="Adicionar outra faixa de peso nessa rota (o resto já vem preenchido)" style="background:none; border:none; color:var(--teal-deep); cursor:pointer; font-size:11.5px; font-weight:bold; text-decoration:underline;">+ faixa de peso</button></div>`;
-  // block title = fruit (when the card has several) + observation + the days the tariff is valid
   const blockHeading = (v) => {
     const extra = [v.obs, (v.dias && v.dias.length) ? 'vale ' + formatFlightFrequency(v.dias, 'pt') : ''].filter(Boolean);
     if (multiProd) return qbEsc(v.produto || 'Sem produto') + (extra.length ? ` <span style="font-weight:normal;">· ${qbEsc(extra.join(' · '))}</span>` : '');
@@ -2176,7 +2134,6 @@ function rateCardGroup(group){
   </div>`;
 }
 
-// Groups every rate of the same CIA/tipo/origem/conexão/destino into ONE card. Inside it, each fruit
 function groupByRoute(list){
   const map = {};
   list.forEach(r => {
@@ -2217,7 +2174,6 @@ function renderList(filterText){
   wrap.querySelectorAll('.rate-edit').forEach(btn => {
     btn.onclick = () => openRateForm(ratesCache.find(r => r.id === btn.dataset.id));
   });
-  // "+ faixa de peso": opens the form pre-filled from this route (CIA, product, schedule, fees...) so only weight + price are typed
   wrap.querySelectorAll('.rate-del-route').forEach(btn => {
     btn.onclick = async () => {
       if (await deleteWholeRoute(btn.dataset.id)) renderList(document.getElementById('ratesSearch').value);
@@ -2255,7 +2211,6 @@ function renderList(filterText){
   });
 }
 
-// Soft refresh: updates just the rate cards (preserving the search box's current text and
 function refreshRatesList(){
   const searchBox = document.getElementById('ratesSearch');
   if (searchBox) renderList(searchBox.value);
@@ -2323,7 +2278,6 @@ function renderRatesView(){
 }
 
 function findDuplicateRateGroups(){
-  // Two rates count as duplicates when they'd mean the exact same thing on a quote: same
   const norm = (s) => (s || '').toString().trim().toUpperCase().replace(/\s+/g, ' ');
   const groups = {};
   ratesCache.forEach(r => {
@@ -2524,7 +2478,6 @@ function openRateForm(rate, template){
     const conexao = document.getElementById('rfConexao').value.trim().toUpperCase();
     const destino = document.getElementById('rfDestino').value.trim().toUpperCase();
     const produto = readProductPicker(document.getElementById('rfProdPicker'));
-    // an English override typed long ago only stays while the product itself is unchanged
     const produtoEn = (src && produto === getEffectiveProduto(src)) ? (src.produtoEn || '') : '';
     const tarifaBase = parseFloat(document.getElementById('rfTarifa').value);
     const faixaNumVal = document.getElementById('rfFaixaNum').value.trim();
@@ -2550,7 +2503,6 @@ function openRateForm(rate, template){
       alert('Preencha ao menos CIA, Origem, Destino e Tarifa.');
       return;
     }
-    // If this route already has rates under a DIFFERENT tipo (Aeroporto vs To Door), this new
     if (!editingRateId){
       const sameRouteDifferentTipo = ratesCache.find(r =>
         r.cia === cia && r.origem === origem && (r.conexao||'') === conexao && r.destino === destino && r.tipo !== tipo
@@ -2564,7 +2516,6 @@ function openRateForm(rate, template){
         }
       }
     }
-    // Rebuild condicao cleanly from the separated fields, instead of hand-editing one
     const condicaoFor = (num, unit) => {
       const parts = [];
       if (produto) parts.push(`Produto: ${produto}`);
@@ -2576,7 +2527,6 @@ function openRateForm(rate, template){
     const taxasCia = src ? src.taxasCia : 0; // legacy fallback field, real fees live in ciaFeesCache now
     const newRateId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 
-    // Extra weight tiers typed in this same form: same route/product/fees, only weight + price differ
     const extraTiers = [];
     const seenFaixas = new Set([faixaNumVal ? faixaNumVal + faixaUnidade : '']);
     for (const row of document.querySelectorAll('.rf-tier-row')){
@@ -2596,7 +2546,6 @@ function openRateForm(rate, template){
       const idx = ratesCache.findIndex(r => r.id === editingRateId);
       const before = ratesCache[idx];
       const oldKey = routeKeyOf(before);
-      // Route-level info (schedule, transit, flight frequency) is the same for every weight tier of the
       ['etd', 'eta', 'deadlineCaminhao', 'deadlineCia', 'transitTime'].forEach(k => {
         const nv = common[k], ov = before[k];
         const changed = JSON.stringify(nv == null ? '' : nv) !== JSON.stringify(ov == null ? '' : ov);
@@ -2604,7 +2553,6 @@ function openRateForm(rate, template){
         if (!changed || blank) return;
         ratesCache.forEach(r => { if (r.id !== before.id && routeKeyOf(r) === oldKey) r[k] = nv; });
       });
-      // Flight frequency is ONE setting for the whole route (every tier, every fruit of that card)
       if (JSON.stringify(frequenciaVoos) !== JSON.stringify(before.frequenciaVoos || [])){
         const routeKey = coarseRouteKey(before);
         ratesCache.forEach(r => { if (r.id !== before.id && coarseRouteKey(r) === routeKey) r.frequenciaVoos = frequenciaVoos; });
@@ -2627,7 +2575,6 @@ function openRateForm(rate, template){
 }
 
 
-// One-time review of the rules (suggested ones are tagged) — accept all in one click or adjust any.
 function openFeeRulesReview(){
   const overlay = document.getElementById('overlay');
   const modal = document.getElementById('modalContent');
@@ -2828,7 +2775,6 @@ function openQuoteBuilder(prefill){
   `;
   overlay.classList.add('visible');
 
-  // ---- answers (remembered between quotes) + per-rate fee panel ----
   const QB_ANS_KEY = 'hevile_qb_answers';
   try {
     const saved = JSON.parse(localStorage.getItem(QB_ANS_KEY) || '{}');
@@ -2979,7 +2925,6 @@ function openQuoteBuilder(prefill){
       const r = ratesCache.find(x => x.id === id);
       const profit = qbProfit(id);
       const feeIds = [...document.querySelectorAll(`.qb-fee-cb[data-rate="${id}"]:checked`)].map(cb => cb.dataset.fee);
-      // Tarifa de venda = base + profit. Armazenagem e desembaraço aparecem em colunas próprias no PDF,
       const tarifaVenda = r.tarifaBase + profit;
       return {
         ...r,
@@ -2990,7 +2935,6 @@ function openQuoteBuilder(prefill){
       };
     });
 
-    // If the client matches someone already in the exporters/importers registry, log this
     const matched = [...EXPORTERS, ...IMPORTERS].find(d => d.trade.toLowerCase() === cliente.toLowerCase());
     const statusEl = document.getElementById('qbStatus');
     if (matched){
@@ -2998,7 +2942,6 @@ function openQuoteBuilder(prefill){
       const key = exporterKey(matched);
       const quotes = await getQuotes(key);
       const routesSummary = selectedRates.map(r => `${r.cia} ${r.origem}→${r.destino} (USD ${r.tarifaVenda.toFixed(2)}/kg)`).join('; ');
-      // Agendor: title "Aéreo - destino(s)" and a short description (when, origins, destinations, average profit)
       const uniq = a => [...new Set(a)], dests = uniq(selectedRates.map(r => r.destino)), origs = uniq(selectedRates.map(r => r.origem));
       const avgProfit = selectedRates.reduce((s, r) => s + (r.tarifaVenda - r.tarifaBase), 0) / selectedRates.length;
       const when = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
@@ -3057,7 +3000,6 @@ function openQuoteBuilder(prefill){
       };
     });
 
-    // Preview and "Baixar PDF (sem enviar)" never save a cotação or touch Agendor. Preview doesn't open
     const lang = document.getElementById('qbLang').value;
     const layout = document.getElementById('qbLayout').value;
     const productFilter = [...document.querySelectorAll('#qbProdChips .pp-chip:checked')].map(i => i.value);
@@ -3080,13 +3022,11 @@ function openQuoteBuilder(prefill){
   }
 }
 
-// Pulls the weight-tier label out of the condicao text, normalizing Q300 / +300KG / 300KG
 function parseCondicao(condicao){
   if (!condicao) return { faixaKey: '', faixaLabel: '', faixaSortKey: 0, obs: '' };
   let m = condicao.match(/Faixa\s*:?\s*(Q|\+)?\s*([\d.,]+)\s*(TONS?|KG)?/i);
   let matchedText = m ? m[0] : '';
   if (!m){
-    // Fallback: no "Faixa" word found, but maybe there's still a bare weight number
     m = condicao.match(/(Q|\+)?\s*([\d.,]+)\s*(KG|TONS?)\b/i);
     matchedText = m ? m[0] : '';
   }
@@ -3094,7 +3034,6 @@ function parseCondicao(condicao){
   if (m){
     const num = parseInt(m[2].replace(/[.,]/g, ''), 10);
     const isTons = !!(m[3] && /TON/i.test(m[3]));
-    // 1000kg = 1 ton, so convert tons to their kg-equivalent — this merges "+1 TON" and
     const kgValue = isTons ? num * 1000 : num;
     faixaKey = `${kgValue}KG`;
     faixaLabel = `+${kgValue.toLocaleString('pt-BR')}KG`;
@@ -3146,35 +3085,31 @@ function buildQuoteHTML({ cliente, ref, validade, rates, autoprint, lang, layout
   const groups = { 'To Door': [], 'Aeroporto': [] };
   rates.forEach(r => { (groups[r.tipo] || (groups[r.tipo] = [])).push(r); });
 
-  // "Por linha" layout: each CIA/route is its own ROW (classic comparison-sheet style), grouped
   function transitTimeFor(r){
     if (r.transitTime) return r.transitTime;
     const { obs } = parseCondicao(r.condicao);
     const m = obs.match(/Transit:\s*([^·]+)/i);
     return m ? m[1].trim() : '—';
   }
-  // Notes column shouldn't repeat what already has its own column
   function notesWithoutTransit(obs){ return obsClean(obs); }
-  // Flight frequency column: the day buttons if filled in, else a legacy "Freq: ..." typed in the observations
   const validDaysText = (r) => (r.diasSemana && r.diasSemana.length) ? `${L.validDays}: <span style="white-space:nowrap;">${formatFlightFrequency(r.diasSemana, lang)}</span>` : '';
   function flightFreqCell(r){
     if (r.conexao && r.frequenciaConexao && r.frequenciaConexao.length){   // two legs: show each one with its own days
       const f1 = (r.frequenciaVoos && r.frequenciaVoos.length) ? `<b>${r.origem}–${r.conexao}</b> ${formatFlightFrequency(r.frequenciaVoos, lang)}<br>` : '';
       return f1 + `<b>${r.conexao}–${r.destino}</b> ${formatFlightFrequency(r.frequenciaConexao, lang)}`;
     }
-    if (r.frequenciaVoos && r.frequenciaVoos.length) return formatFlightFrequency(r.frequenciaVoos, lang);
+    const leg1 = (txt) => r.conexao ? `<b>${r.origem}–${r.conexao}</b> ${txt}` : txt;   // with a connection, say which flight the days are about
+    if (r.frequenciaVoos && r.frequenciaVoos.length) return leg1(formatFlightFrequency(r.frequenciaVoos, lang));
     const m = parseCondicao(r.condicao).obs.match(/Freq:\s*([^·]+)/i);
     if (!m) return '—';
     const t = m[1].trim();
-    return (lang === 'en' && /^di[aá]rio$/i.test(t)) ? 'Daily' : t;
+    return leg1((lang === 'en' && /^di[aá]rio$/i.test(t)) ? 'Daily' : t);
   }
-  // Minimum weight = the weight tier ("+5.999KG") and/or the To Door minimum; falls back to a
   function minWeightFor(r){
     const parts = [];
     const { faixaKey } = parseCondicao(r.condicao);
     const tier = faixaKey ? parseInt(faixaKey, 10) : 0;
     const toDoorMin = (r.tipo === 'To Door' && r.pesoMinimoToDoor) ? Number(r.pesoMinimoToDoor) : 0;
-    // ONE minimum weight: the higher of the tariff's weight tier and the To Door minimum (that's the one that applies)
     const minKg = Math.max(tier, toDoorMin);
     if (minKg) parts.push(`${minKg.toLocaleString(L.dateLocale)} kg`);
     if (!parts.length){
@@ -3183,7 +3118,6 @@ function buildQuoteHTML({ cliente, ref, validade, rates, autoprint, lang, layout
     }
     return parts.join('<br>') || '—';
   }
-  // When fruits were picked in the quote builder, a tariff that also covers other fruits is shown as ONLY the
   function shownProductFor(r){ return shownProductText(getEffectiveProduto(r), productFilter); }
   function rowTableFor(rows){
     if (!rows.length) return '';
@@ -3197,7 +3131,6 @@ function buildQuoteHTML({ cliente, ref, validade, rates, autoprint, lang, layout
     return Object.values(byDestProduto).map(group => {
       const { obs: lastObs } = parseCondicao(group.rows[0].condicao);
       const produtoShown = lang === 'en' ? ((group.rows.find(r => r.produtoEn && shownProductFor(r) === getEffectiveProduto(r)) || {}).produtoEn || translateProductToEn(group.produto)) : group.produto;
-      // ONE line per route variation: the weight tiers (+300, +500, +1.000...) become columns side by side
       const tierOf = r => parseInt(parseCondicao(r.condicao).faixaKey, 10) || 0;
       const vals = [...new Set(group.rows.map(r => validityOf(r, lang)))], sameValidity = vals.length === 1 && vals[0];
       const byLine = {};
@@ -3205,7 +3138,6 @@ function buildQuoteHTML({ cliente, ref, validade, rates, autoprint, lang, layout
         const k = [r.cia, r.tipo, r.origem, r.conexao, r.destino, parseCondicao(r.condicao).obs, (r.diasSemana || []).join(','), (r.frequenciaVoos || []).join(','), (r.frequenciaConexao || []).join(',')].join('|');
         (byLine[k] = byLine[k] || []).push(r);
       });
-      // at most 4 tier columns per table: when companies' tiers don't fit together, the table continues right below
       const chunks = []; let cur = null;
       Object.values(byLine).forEach(rs => {
         rs.sort((x, y) => tierOf(x) - tierOf(y));
@@ -3241,7 +3173,7 @@ function buildQuoteHTML({ cliente, ref, validade, rates, autoprint, lang, layout
           <td>${[sameValidity ? '' : validityOf(r, lang), lang === 'en' ? obsEnFor(rs, notesWithoutTransit(obs)) : notesWithoutTransit(obs), validDaysText(r), minNote].filter(Boolean).join(' · ') || '—'}</td>
         </tr>`;
         }).join('');
-        const nC = stacked ? 1 : nT, tw = stacked ? 17 : (nT === 1 ? 9 : Math.min(8, 21.2 / nT));
+        const nC = stacked ? 1 : nT, tw = stacked ? 17 : (nT === 1 ? 9 : Math.min(8, 20 / nT));
         const cols = [8.6, 5.6, 6, 8.4, ...Array(nC).fill(tw), 8.6, 9.0, 9.4, 5.8, 8.4, 100 - 69.8 - tw * nC].map(w => `<col style="width:${w.toFixed(2)}%">`).join('');
         const rs2 = split ? ' rowspan="2"' : '';
         return `<table class="pl-table">
@@ -3262,17 +3194,17 @@ function buildQuoteHTML({ cliente, ref, validade, rates, autoprint, lang, layout
     }).join('');
   }
 
-  // Comparison-table layout: each selected rate becomes one COLUMN, and a fixed set of
   function feesFor(r){
     return Array.isArray(r.feeIds)
       ? ciaFeesCache.filter(f => r.feeIds.includes(f.id))
       : ciaFeesCache.filter(f => f.cia === r.cia && f.nome.toUpperCase() !== 'CCA');
   }
   function frequencyFor(r){
-    if (r.frequenciaVoos && r.frequenciaVoos.length) return formatFlightFrequency(r.frequenciaVoos, lang);
+    const leg1 = (txt) => r.conexao ? `<b>${r.origem}–${r.conexao}</b> ${txt}` : txt;
+    if (r.frequenciaVoos && r.frequenciaVoos.length) return leg1(formatFlightFrequency(r.frequenciaVoos, lang));
     const { obs } = parseCondicao(r.condicao);
     const m = obs.match(/Freq:\s*([^·]+)/i);
-    return m ? m[1].trim() : (obs || '—');
+    return m ? leg1(m[1].trim()) : (obs || '—');
   }
   function comparisonTableFor(rows, sectionLabel){
     if (!rows.length) return '';
@@ -3311,7 +3243,6 @@ function buildQuoteHTML({ cliente, ref, validade, rates, autoprint, lang, layout
       </table>`;
   }
 
-  // All-in table: for each tariff with a weight, the full amount (freight x weight + fees + customs + storage) and the same amount per kg
   function allInTable(){
     if (!allIn || !allIn.on) return '';
     const items = rates.map(r => ({ r, kg: Number(allIn.weights && allIn.weights[r.id]) || Number(allIn.kg) || 0 })).filter(x => x.kg > 0);
@@ -3331,11 +3262,9 @@ function buildQuoteHTML({ cliente, ref, validade, rates, autoprint, lang, layout
 
   const ciasInQuote = [...new Set(rates.map(r => r.cia))];
   const relevantNoShow = noShowCache.filter(n => ciasInQuote.includes(n.cia));
-  // Texts typed in a textarea keep their line breaks (escaped first, so stray < or & can't break the page)
   const nl2br = (s) => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\r?\n/g, '<br>');
   const noShowTextFor = (n) => nl2br((lang === 'en' && n.textoEn) ? n.textoEn : n.texto);
 
-  // Lists each distinct CIA fee that has a description (obs) attached, for the CIAs actually
   function feeDescriptionsFor(allRates){
     const seen = new Set();
     const out = [];
@@ -3373,7 +3302,8 @@ function buildQuoteHTML({ cliente, ref, validade, rates, autoprint, lang, layout
     .pl-title{ font-size:13px; font-weight:bold; margin:16px 0 7px; color:#1F2D36; }
     .pl-table{ width:100%; border-collapse:collapse; font-size:8.5px; margin-bottom:6px; table-layout:fixed; }
     .pl-table th{ background:#4f758b; color:#fff; padding:6px 3px; text-align:left; font-weight:bold; font-size:8.5px; text-transform:none; overflow-wrap:normal; word-break:normal; hyphens:none; }
-    .pl-table td{ padding:6px 3px; border-bottom:1px solid #DCE5EB; word-wrap:break-word; vertical-align:top; color:#2A2A2A; }
+    .pl-table thead tr + tr th{ padding-left:1px; padding-right:1px; }   /* the weight tiers (+10.000 kg...) need every pixel */
+  .pl-table td{ padding:6px 3px; border-bottom:1px solid #DCE5EB; word-wrap:break-word; vertical-align:top; color:#2A2A2A; }
     .pl-table td:first-child{ overflow-wrap:normal; word-break:normal; hyphens:none; }
     .pl-table tr.pl-odd td{ background:#F3F7F9; }
     .pq-noshow-title{ font-size:11px; font-weight:bold; color:#1F2D36; margin:14px 0 6px; }
@@ -3421,18 +3351,43 @@ function buildQuoteHTML({ cliente, ref, validade, rates, autoprint, lang, layout
   return html;
 }
 
+function isMobileView(){
+  try{ return (window.matchMedia && window.matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 820) || window.innerWidth < 700; }catch(e){ return window.innerWidth < 700; }
+}
+function showQuoteOverlay(html){
+  const clean = html.split(PRINT_WHEN_READY).join('');
+  const old = document.getElementById('qpdfOverlay'); if (old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'qpdfOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#e5e7eb;display:flex;flex-direction:column;';
+  ov.innerHTML = `<div style="display:flex;gap:8px;padding:10px;background:#0f172a;flex-wrap:wrap;align-items:center">
+    <button id="qpdfClose" style="padding:10px 14px;border:0;border-radius:8px;background:#334155;color:#fff;font:600 14px sans-serif">✕ Fechar</button>
+    <button id="qpdfPrint" style="padding:10px 14px;border:0;border-radius:8px;background:#16a34a;color:#fff;font:600 14px sans-serif">Imprimir / Salvar PDF</button>
+    <button id="qpdfOpen" style="padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:600 14px sans-serif">Abrir em nova aba</button>
+    <button id="qpdfShare" style="padding:10px 14px;border:0;border-radius:8px;background:#7c3aed;color:#fff;font:600 14px sans-serif">Compartilhar</button>
+  </div><div id="qpdfWrap" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch"><iframe id="qpdfFrame" style="border:0;background:#fff;transform-origin:0 0;width:794px"></iframe></div>`;
+  document.body.appendChild(ov);
+  const fr = ov.querySelector('#qpdfFrame'), wrap = ov.querySelector('#qpdfWrap');
+  const fit = () => { const sc = Math.min(1, wrap.clientWidth / 794); fr.style.transform = `scale(${sc})`; fr.style.height = Math.ceil(wrap.clientHeight / sc) + 'px'; };
+  fr.srcdoc = clean; fit(); window.addEventListener('resize', fit);
+  const blobUrl = () => URL.createObjectURL(new Blob([clean], { type: 'text/html' }));
+  ov.querySelector('#qpdfClose').onclick = () => { window.removeEventListener('resize', fit); ov.remove(); };
+  ov.querySelector('#qpdfPrint').onclick = () => { try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ alert('Use "Abrir em nova aba" e imprima por lá.'); } };
+  ov.querySelector('#qpdfOpen').onclick = () => { const w = window.open(blobUrl(), '_blank'); if (!w) location.href = blobUrl(); };
+  const sh = ov.querySelector('#qpdfShare');
+  if (!(navigator.share && window.File)) sh.style.display = 'none';
+  sh.onclick = async () => { try{ await navigator.share({ files: [new File([clean], 'Cotacao-Hevile.html', { type: 'text/html' })], title: 'Cotação Hevile' }); }catch(e){} };
+  return true;
+}
 function showQuotePDF(html){
+  if (isMobileView()) return showQuoteOverlay(html);
   const blob = new Blob([html], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
   const w = window.open(url, '_blank');
-  if (!w){
-    alert('O navegador bloqueou a abertura da cotação (bloqueador de pop-up). Permita pop-ups para este site nas configurações do navegador e tente de novo.');
-    return false;
-  }
+  if (!w) return showQuoteOverlay(html);
   return true;
 }
 
-// in-memory cache: exporter name -> list of referrals [{id, importer, season, feedback, notes}]
 let referralsCache = {};
 let quotesCache = {};
 
@@ -3498,11 +3453,9 @@ function lastReferralOf(key){
 
 let activeFruit = null;
 let searchTerm = '';
-// Date and time helpers. An input's time is kept in ts; older records still carry it inside their id (it starts with the creation time).
 const entryTs = (e) => { if (e.ts) return e.ts; const t = parseInt(String(e.id || '').slice(0, 8), 36); return (t > 1.5e12 && t < 2.2e12) ? t : 0; };
 const fmtStamp = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
 const stampHtml = (e) => { const t = entryTs(e); return t ? `<div class="le-ts">📅 Registrado em ${fmtStamp(t)}${e.upd ? ` · editado em ${fmtStamp(e.upd)}` : ''}</div>` : ''; };
-// LPCO dates ("26/08/2026 11:51:26:138", "2026-08-26 14:51:28" or an Excel serial) -> "2026-08-26 11:51" (sortable); shown as dd/mm/aaaa hh:mm
 function lpcoDate(v){
   if (v == null || v === '') return '';
   if (typeof v === 'number'){ const t = new Date(Math.round((v - 25569) * 864e5)); return isNaN(t) ? '' : t.toISOString().slice(0, 16).replace('T', ' '); }
@@ -3512,9 +3465,7 @@ function lpcoDate(v){
   return '';
 }
 const fmtLpco = (s) => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` + (s.slice(11) !== '00:00' ? ' às ' + s.slice(11) : '') : '';
-// ---- Shipment detail from the LPCO reports, per exporter: [date, DU-E, importer, fruit, port, kg, registro (H = Hevile, O = other, U = unknown)] ----
 const PORT_CODES = { '8911101': 'GRU', '8931359': 'Porto de Santos', '9981403': 'Porto Itapoá', '8921101': 'VCP', '8931356': 'TECON Santos', '9500001': 'Ponte Tancredo Neves (BR–AR)', '9801303': 'Terminal de Contêineres de Paranaguá', '9963101': 'Local de embarque Siscomex (não é recinto alfandegado)', '8931404': 'Porto de Santos – Embraport', '8912002': 'Remessas expressas (courier)', '9500002': 'Foz do Iguaçu – Ponte da Amizade', '9101302': 'Porto de Itajaí – JBS/Seara Terminais', '0927900': 'Dionísio Cerqueira (SC) – ALF' };
-// shipments saved before a code was known keep the text "Cód. 123": translate it when showing
 const portShow = (v) => { const m = /^Cód\. (\d+)$/.exec(v || ''); return (m && PORT_CODES[m[1].padStart(7, '0')]) || v; };
 function portLabel(v){
   const s = String(v == null ? '' : v).trim();
@@ -3544,7 +3495,6 @@ const mergeShip = (...lists) => {
   const m = {};
   lists.forEach(l => (l || []).forEach(a => { m[a[1] + '|' + a[2] + '|' + a[3]] = a; }));   // same DU-E + importer + fruit: keep one
   const arr = Object.values(m), noNum = a => String(a[1]).startsWith('linha'), sig = a => [String(a[0]).slice(0, 10), a[2], a[3], a[5]].join('|');
-  // a row that had no DU-E number is dropped when the same shipment (day, importer, fruit, weight) now shows up with its number
   const real = new Set(arr.filter(a => !noNum(a)).map(sig));
   return arr.filter(a => !noNum(a) || !real.has(sig(a))).sort((x, y) => (y[0] || '').localeCompare(x[0] || '')).slice(0, 220);
 };
@@ -3553,8 +3503,6 @@ async function saveShipLog(key, incoming){
   shipLog[key] = arr; shipIdx = null;
   await backendSet('hevile_ship:' + key, JSON.stringify(arr));
 }
-// Shipments already in the LPCO reports received so far (Jul-Aug 2026), so the Embarques tab opens filled.
-// Stored compressed (gzip + base64); new imports and anything saved later take precedence over it.
 const SHIP_SEED_GZ = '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';
 async function loadShipSeed(){
   if (typeof DecompressionStream === 'undefined') return;   // very old browsers: the tab fills from the next import instead
@@ -3571,8 +3519,6 @@ async function loadShipSeed(){
     shipIdx = null;
   } catch(e){ /* keep going without the seed */ }
 }
-// Tariff observations in the English PDF: the typed English version (obsEn) wins; otherwise a text made ONLY of known pieces is
-// translated automatically; anything else stays as typed (Portuguese) and is flagged in the quote builder.
 const obsClean = (obs) => (obs || '').replace(/\s*·?\s*(?:Transit|Freq):\s*[^·]+/ig, '').replace(/^\s*·\s*/, '').trim();
 const OBS_DAYS = { seg: 'Mon', ter: 'Tue', qua: 'Wed', qui: 'Thu', sex: 'Fri', sab: 'Sat', dom: 'Sun' };
 function autoObsTry(text){   // translated text, or null when some piece isn't known
@@ -3596,10 +3542,9 @@ function autoObsTry(text){   // translated text, or null when some piece isn't k
 }
 const autoObsEn = (text) => { const x = autoObsTry(text); return x === null ? text : x; };
 const obsEnFor = (rs, cleaned) => { const x = (rs || []).find(r => r.obsEn); return x ? x.obsEn : autoObsEn(cleaned); };
-// Validity of a tariff for the client PDF (the field is free text: periods, "a partir de", update dates, even a minimum weight)
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function validityOf(r, lang){
-  const v = String(r.validade || '').replace(/m[ií]n\.?\s*[\d.,]+\s*kg\s*·?\s*/ig, '').replace(/^[\s·]+|[\s·]+$/g, '').trim();   // the minimum weight has its own place
+  const v = String(r.validade || '').replace(/m[ií]n\.?\s*[\d.,]+\s*kg\s*·?\s*/ig, '').replace(/^[\s·]+|[\s·]+$/g, '').trim().replace(/(\d{2}\/\d{2}\/)(\d{2})(?!\d)/g, '$120$2');   // the minimum weight has its own place
   if (!v) return '';
   const D = (s) => { const m = s.split('/'); return lang === 'en' ? `${+m[0]} ${MONTHS_EN[+m[1] - 1]} ${m[2]}` : s; };
   let m;
@@ -3609,18 +3554,14 @@ function validityOf(r, lang){
   if ((m = v.match(/^atualizad[ao]s?(?: em)?\s*(\d{2}\/\d{2}\/\d{4})$/i))) return lang === 'en' ? `Updated ${D(m[1])}` : `Atualizada em ${m[1]}`;
   return lang === 'en' ? 'Validity: ' + v.replace(/\bdias\b/gi, 'days').replace(/\bdia\b/gi, 'day') : 'Validade: ' + v;
 }
-// All-in: a fee is charged per kg when it is marked so (or, for older fees, when its note says "/kg" or "por kg")
 const feeIsPerKg = (f) => f.porKg != null ? !!f.porKg : /\/\s*kg|por\s*kg/i.test(f.obs || '');
 const usdFmt = (n) => 'USD ' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-// Quotes made with the PDF button: the note is a short description; the tariffs sent are kept apart (q.tarifas). Older quotes carry them inside a long note.
-// "Ajustar cotação": reopens the quote builder with the tariffs, profits and options of a quote already sent
 function quotePrefill(q, d){
   const key = exporterKey(d), p = quoteParts(q);
   if (q.builder){
     const all = q.builder.ids || [], ids = all.filter(id => ratesCache.some(r => r.id === id));
     return { quoteId: q.id, ownerKey: key, cliente: q.cliente, b: { ...q.builder, ids }, notice: ids.length < all.length ? `${all.length - ids.length} tarifa(s) da cotação original não existem mais no tarifário e ficaram de fora.` : '' };
   }
-  // older quote (the builder state wasn't saved): match each tariff sent with a current one of the same company and route, whose price is base + a profit
   const used = new Set(), ids = [], pf = {};
   p.arr.forEach(t => {
     const cand = ratesCache.filter(r => !used.has(r.id) && r.cia === t.cia && r.origem === t.o && r.destino === t.d && t.v >= r.tarifaBase - 0.005 && t.v - r.tarifaBase <= 1.5).sort((x, y) => (t.v - x.tarifaBase) - (t.v - y.tarifaBase))[0];
@@ -3629,7 +3570,6 @@ function quotePrefill(q, d){
   const ref = ((q.agendorText || q.notes || '').match(/REF:\s*([^·)]+)/) || [])[1];
   return { quoteId: q.id, ownerKey: key, cliente: q.cliente, b: { ids, pf, rf: ref ? ref.trim() : '' }, notice: `Cotação reconstituída a partir do texto antigo (${ids.length} de ${p.arr.length} tarifas encontradas): confira as tarifas e o profit antes de gerar.` };
 }
-// The deal title of a quote, as it is (or will be) in Agendor: "Aéreo - destino(s)" for quotes made with the PDF button
 function quoteDealTitle(q){
   if (q.agendorTitle) return q.agendorTitle;
   if (q.agendorDealId) return `Cotação: ${q.cliente}`;   // an old deal that was already created with this title
@@ -3659,7 +3599,6 @@ function quoteParts(q){
   }
   return { main, lines, arr: rawArr };
 }
-// City and state of a company (exporters: city + UF; importers: city + state or country)
 const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
 const fmtLocal = (d) => [d.cidade, d.uf].filter(Boolean).join(' - ');
 const normUf = (v) => { v = String(v || '').trim(); return /^[a-zA-Z]{2}$/.test(v) ? v.toUpperCase() : v; };
@@ -3668,9 +3607,7 @@ function inferFromAddress(addr){   // "..., Sooretama - ES, 29927-000" or "... M
   String(addr || '').replace(/([A-Za-zÀ-ú' ]{3,}?)\s*[-\/]\s*([A-Z]{2})\b/g, (m, city, uf) => { if (UFS.includes(uf)) best = { cidade: city.trim().replace(/\s+/g, ' ').replace(/\b(\w)(\w*)/g, (x, a, b) => a.toUpperCase() + b.toLowerCase()), uf }; return m; });
   return best;
 }
-const HBI_BUILD = '2026-11-30 13:48';   // bumped on every delivery; shown in the sidebar and compared by the update check below
-// Hevile shipments per importer in the 2024-2026 shipment list (first 10 letters of the consignee -> shipments): a baseline,
-// so companies Hevile worked with in the past don't look like prospects. New shipments come in through the LPCO import.
+const HBI_BUILD = '2026-12-04 18:30';   // bumped on every delivery; shown in the sidebar and compared by the update check below
 const IMPORTER_HISTORY = {"sweet frut":1074,"torres fre":379,"el sol bra":102,"one world":151,"nour gener":158,"jinwon tra":105,"mc garlet":80,"trust gree":120,"marz produ":85,"prima frut":161,"vega produ":43,"dps m s lt":119,"arghya ent":71,"pommer fre":13,"minor weir":66,"barakat qu":62,"hlb tropic":62,"jumbo plus":30,"westfalia":116,"evergreen":44,"baraka mix":49,"yes fresh":11,"swg domini":14,"siwon inte":27,"tmk veg lt":49,"neta sas":32,"kibsons in":43,"mideumga k":18,"belen trad":13,"sunny fres":35,"direct pro":38,"ingmar heu":29,"j c tropic":8,"shin pyung":22,"yex bv":40,"unifruta l":25,"nextbrix":15,"am fresh u":18,"tropical a":2,"a commerce":11,"delina inc":4,"supreme fr":3,"fresh trop":2,"jj global":2,"mango al j":5,"tamisha tr":5,"sunjai co":7,"everyday p":1,"exotic roo":10,"hermanos f":1,"transfood":17,"satori s a":8,"golden tro":2,"courchesne":2,"roveg frui":1,"veggie fru":14,"jamaica fr":24,"wealmoor l":21,"malaga nat":7,"peter gild":1,"amazon pro":3,"mission pr":4,"georges he":6,"grupo jbp":18,"kdam food":20,"m s c f b":8,"helmy limi":17,"alimentari":1,"cultipalta":10,"anima so e":5,"eagle trad":1,"kenpro imp":16,"ludite s a":4,"planet pro":11,"mercajara":2,"great ocea":169,"tk interna":17,"fresh make":2,"ehwa fresh":2,"fresh dire":4,"yokorei co":1,"fruticril":1,"dekalb far":139,"exotica sa":4,"bing bing":1,"frontier f":5,"kacha baza":4,"fmx food m":3,"sas magell":2,"internatio":33,"sh pratt g":4,"celine k p":32,"inwoo inte":11,"gaia inter":2,"caribbean":24,"maya foods":62,"trops impo":3,"arc en cie":26,"nouna and":2,"sasu venex":1,"optimize i":1,"celestee b":3,"phoenix in":1,"c h robins":1,"samjoo mar":2,"luis vicen":2,"pearlmark":6,"panorama p":2,"global tra":14,"matzell tr":1,"frutos tro":2,"origin far":2,"granmar pr":131,"importador":8,"world mark":1};
 const histOf = (s) => {   // match on the first 10 letters of the name (ignoring a leading "consignee buyer")
   const n = normTxt(s).replace(/[^a-z0-9]+/g, ' ').trim().replace(/^consignee (buyer )?/, '');
@@ -4038,6 +3975,7 @@ function openModal(d, initialTab){
       <div class="modal-tab${initialTab==='primeirocontato'?' active':''}" data-tab="primeirocontato">Primeiro Contato</div>
       <div class="modal-tab${initialTab==='feira'?' active':''}" data-tab="feira">Reunião em Feira</div>
       <div class="modal-tab${initialTab==='historico'?' active':''}" data-tab="historico">Indicações e feedback</div>
+      <div class="modal-tab${initialTab==='tarefas'?' active':''}" data-tab="tarefas">Tarefas${taskTabCount(key)}</div>
     </div>
 
     <div class="modal-pane${(!initialTab||initialTab==='perfil')?' active':''}" data-pane="perfil">
@@ -4268,6 +4206,8 @@ function openModal(d, initialTab){
       <div id="frList"><div class="log-empty">Carregando…</div></div>
     </div>
 
+    <div class="modal-pane${initialTab==='tarefas'?' active':''}" data-pane="tarefas"><div id="taskPane"></div></div>
+
     <div class="modal-pane${initialTab==='historico'?' active':''}" data-pane="historico">
       <h4 id="referralFormTitle">Registrar indicação</h4>
       <div class="contact-form">
@@ -4326,6 +4266,7 @@ function openModal(d, initialTab){
     };
   });
   renderShipPane(d);
+  renderTaskPane(d);
 
   const addFruitBtn = document.getElementById('addFruitBtn');
   if (addFruitBtn){
@@ -4490,7 +4431,6 @@ function openModal(d, initialTab){
       if (!confirm(`Converter "${d.trade}" de exportador para importador?\n\nAs indicações, cotações e outros dados já registrados continuam ligados normalmente, já que o nome não muda.`)) return;
       const idx = EXPORTERS.findIndex(x => exporterKey(x) === key);
       if (idx !== -1) EXPORTERS.splice(idx, 1);
-      // remove from custom exporters storage too, if it was one
       const customExp = await getCustomExporters();
       await setCustomExporters(customExp.filter(x => exporterKey(x) !== key));
 
@@ -5112,7 +5052,6 @@ async function initHistoricoPane(d, key){
   let editingId = null, editingOwner = null;   // editingOwner: key of the profile where the indication being edited was created (when edited from the linked profile)
   initVoiceButtons();
 
-  // When registering a referral from an EXPORTER's profile, the "other party" is an
   const isImporterProfile = IMPORTERS.includes(d);
   const otherPartyList = isImporterProfile ? EXPORTERS : IMPORTERS;
   const otherPartyLabel = isImporterProfile ? 'exportador' : 'importador';
@@ -5354,7 +5293,6 @@ async function initHistoricoPane(d, key){
       if (!orgId){
         statusEl.textContent = statusEl.textContent.replace('Enviando pro Agendor…', friendlyAgendorError(pushResult));
       } else {
-        // Nota direto no histórico da empresa, sem criar negócio — requer a ação
         const taskResult = await agendorApiCall('agendorCreateOrgTask', { organizationId: orgId, text: feedbackEl.value.trim() });
         const taskOk = !taskResult || !taskResult.status || (taskResult.status >= 200 && taskResult.status < 300);
         statusEl.textContent = statusEl.textContent.replace('Enviando pro Agendor…', taskOk ? 'Nota registrada no histórico da empresa no Agendor ✓' : friendlyAgendorError(taskResult));
@@ -5367,6 +5305,7 @@ async function initHistoricoPane(d, key){
 
 function closeModal(){
   document.getElementById('overlay').classList.remove('visible');
+  renderTaskAlerts(); if (currentNav === 'tarefas') renderTasksView();
   renderStats();   // anything changed inside the window (site, fruits, merge...) shows in the header numbers right away
   renderExportersToolbar();
 }
@@ -5397,7 +5336,6 @@ const ACT_EXTRA = ['Tipo no HBI', 'Status', 'Título / assunto', 'O que foi dito
 const actState = { all: [], from: '', to: '', tipo: '', q: '' };
 const actStamp = (t) => { if (!t) return ''; const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
 
-// History of updates: every time something is created or edited a record is kept (per client and month, so nothing outgrows a cloud cell)
 let actLog = {};   // key -> [{ id, ts, k: kind, a: 'n' (new) | 'u' (update), e: entry id, f: snapshot }]
 const actMonth = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 async function loadActLog(){
@@ -5448,10 +5386,8 @@ async function buildActivities(){
     return { d: null, empresa: f.cia, tipo: 'Reunião com CIA', negocio: '', status: f.status, titulo: f.cia, notes: f.notes, detalhe: dl, sched: f.dataDia ? f.dataDia + ' 00:00:00' : '', desc: `Reunião com CIA (${f.cia}): ${f.status}${dl ? ' — ' + dl : ''}${f.notes ? ' — ' + f.notes : ''}` };
   };
   const add = (kind, f, ts, a, id, d0, detalhe) => { const r = R(kind, f, a === 'u', d0); rows.push({ id, ts, acao: a === 'n' ? 'Nova' : 'Atualização', d: d0, ...r, ...(detalhe ? { detalhe } : {}) }); };
-  // 1) every record in the history
   Object.entries(actLog).forEach(([key, arr]) => { const d0 = key === '__cia' ? null : byKey[key]; if (key !== '__cia' && !d0) return;
     arr.forEach(ev => { const q = ev.k === 'cotacao' ? (quotesCache[key] || []).find(x => x.id === ev.e) : null; add(ev.k, ev.f, ev.ts, ev.a, ev.id, d0, q ? quoteParts(q).lines.join('; ') : ''); }); });
-  // 2) what was registered before the history existed: the creation (and the last edit, if there was one), with the text as it is now
   const old = (cache, kind) => Object.entries(cache).forEach(([key, arr]) => { const d0 = byKey[key]; if (d0) arr.forEach(e => { const f = actSnap(kind, e), det = kind === 'cotacao' ? quoteParts(e).lines.join('; ') : '';
     if (!hasNew.has(e.id)) add(kind, f, entryTs(e), 'n', e.id, d0, det);
     if (!hasAny.has(e.id) && e.upd) add(kind, f, e.upd, 'u', e.id + '-u', d0, det); }); });
@@ -5529,6 +5465,173 @@ async function renderAtividadesView(){
   setRange('tudo');
 }
 
+
+/* ---------- Tarefas: per client (exporter or importer), optionally tied to a quote, referral, meeting, first contact or shipment ---------- */
+let tasksCache = {};   // key -> [{ id, titulo, prazo 'YYYY-MM-DD' | '', prio 'n'|'a', notes, done, doneTs, ts, link: { kind, id, label } | null }]
+const TASK_KINDS = { cotacao: ['Cotação', 'cotacoes'], indicacao: ['Indicação', 'historico'], feira: ['Reunião em feira', 'feira'], primeiro: ['Primeiro contato', 'primeirocontato'], embarque: ['Embarque', 'embarques'] };
+const tEsc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const todayStr = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const addDaysStr = (n) => { const d = new Date(); d.setDate(d.getDate() + n); const p = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const fmtPrazo = (p) => p ? `${p.slice(8, 10)}/${p.slice(5, 7)}/${p.slice(0, 4)}` : 'sem prazo';
+function taskState(t){   // overdue | today | soon (next 7 days) | later | none | done
+  if (t.done) return 'done';
+  if (!t.prazo) return 'none';
+  const td = todayStr();
+  if (t.prazo < td) return 'overdue';
+  if (t.prazo === td) return 'today';
+  return t.prazo <= addDaysStr(7) ? 'soon' : 'later';
+}
+const TASK_STATE_STYLE = { overdue: ['#dc2626', '⚠ Atrasada'], today: ['#ea580c', '● Hoje'], soon: ['#ca8a04', 'Próximos 7 dias'], later: ['#64748b', 'Depois'], none: ['#94a3b8', 'Sem prazo'], done: ['#16a34a', '✓ Feita'] };
+async function loadTasks(){
+  tasksCache = {};
+  (await backendListValues('hevile_tasks:')).forEach(({key, value}) => { try{ const a = JSON.parse(value); if (a && a.length) tasksCache[key.replace('hevile_tasks:', '')] = a; } catch(e){ /* skip */ } });
+  renderTaskAlerts();
+}
+async function saveTasks(key){
+  const arr = tasksCache[key] || [];
+  if (!arr.length) delete tasksCache[key];
+  await backendSet('hevile_tasks:' + key, JSON.stringify(arr));
+  renderTaskAlerts();
+}
+function allTasks(){ const out = []; Object.entries(tasksCache).forEach(([k, arr]) => arr.forEach(t => out.push({ key: k, t }))); return out; }
+function taskTabCount(key){
+  const n = (tasksCache[key] || []).filter(t => !t.done).length;
+  return n ? ` (${n})` : '';
+}
+function renderTaskAlerts(){
+  const open = allTasks().filter(x => !x.t.done);
+  const late = open.filter(x => taskState(x.t) === 'overdue').length, today = open.filter(x => taskState(x.t) === 'today').length;
+  const badge = document.getElementById('taskBadge'), ban = document.getElementById('taskBanner');
+  if (badge){ badge.style.display = (late + today) ? 'inline-block' : 'none'; badge.textContent = late + today; badge.style.background = late ? '#dc2626' : '#ea580c'; }
+  if (ban){
+    if (!(late + today) || currentNav === 'tarefas'){ ban.style.display = 'none'; return; }
+    ban.style.display = 'block';
+    ban.innerHTML = `<div id="taskBannerBox" style="cursor:pointer;background:${late ? '#fef2f2' : '#fff7ed'};border:1px solid ${late ? '#fecaca' : '#fed7aa'};color:${late ? '#991b1b' : '#9a3412'};border-radius:8px;padding:9px 14px;margin-bottom:10px;font-size:13px;font-weight:600;">
+      🔔 ${late ? `${late} tarefa${late > 1 ? 's' : ''} atrasada${late > 1 ? 's' : ''}` : ''}${late && today ? ' · ' : ''}${today ? `${today} para hoje` : ''} — clique para ver</div>`;
+    document.getElementById('taskBannerBox').onclick = () => setNav('tarefas');
+  }
+}
+function taskLinkOptions(d){   // everything already in this client's profile that a task can be tied to
+  const key = exporterKey(d), opts = [];
+  (quotesCache[key] || []).forEach(e => opts.push({ kind: 'cotacao', id: e.id, label: `${e.agendorTitle || e.cliente || 'Cotação'} (${e.status || ''})` }));
+  (referralsCache[key] || []).forEach(e => opts.push({ kind: 'indicacao', id: e.id, label: `${e.titulo || e.importer || 'Indicação'}${e.season ? ' · ' + e.season : ''}` }));
+  (feirasCache[key] || []).forEach(e => opts.push({ kind: 'feira', id: e.id, label: `${e.feira || 'Reunião'}${e.dataDia ? ' · ' + fmtPrazo(e.dataDia) : ''}` }));
+  (firstContactsCache[key] || []).forEach(e => opts.push({ kind: 'primeiro', id: e.id, label: `${e.emailUsado || 'E-mail geral'} (${e.status || ''})` }));
+  if (!IMPORTERS.includes(d)) (shipLog[key] || []).slice(0, 40).forEach(a => opts.push({ kind: 'embarque', id: String(a[1]), label: `${a[0] ? fmtPrazo(String(a[0]).slice(0, 10)) : ''} · ${a[2] || ''} · ${typeof ptFruit === 'function' ? ptFruit(a[3]) : a[3]}` }));
+  return opts;
+}
+function renderTaskPane(d){
+  const el = document.getElementById('taskPane'); if (!el) return;
+  const key = exporterKey(d), opts = taskLinkOptions(d);
+  let editingId = null;
+  el.innerHTML = `<h4 id="tkFormTitle">Nova tarefa</h4>
+    <div class="contact-form">
+      <div class="cf-row"><input type="text" id="tkTitulo" placeholder="O que precisa ser feito? (ex: cobrar retorno da cotação)" style="flex:1;"></div>
+      <div class="cf-row">
+        <input type="date" id="tkPrazo" title="Prazo">
+        <select id="tkPrio" style="flex:0 0 130px;"><option value="n">Normal</option><option value="a">🔥 Alta</option></select>
+        <select id="tkLink" style="flex:1; min-width:180px;"><option value="">Sem vínculo (tarefa geral do cliente)</option>${opts.map((o, i) => `<option value="${i}">${TASK_KINDS[o.kind][0]}: ${tEsc(o.label)}</option>`).join('')}</select>
+      </div>
+      <div class="cf-row" style="margin-bottom:6px;">
+        <button type="button" class="tk-q" data-n="0" style="background:#fff;color:var(--pf-navy);flex:0 0 auto;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;">Hoje</button>
+        <button type="button" class="tk-q" data-n="1" style="background:#fff;color:var(--pf-navy);flex:0 0 auto;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;">Amanhã</button>
+        <button type="button" class="tk-q" data-n="7" style="background:#fff;color:var(--pf-navy);flex:0 0 auto;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;">Em 7 dias</button>
+        <button type="button" class="tk-q" data-n="30" style="background:#fff;color:var(--pf-navy);flex:0 0 auto;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;">Em 30 dias</button>
+      </div>
+      <div class="cf-row"><textarea id="tkNotes" placeholder="Observações (opcional)"></textarea></div>
+      <button id="tkSave" type="button">Salvar tarefa</button>
+      <button id="tkCancel" type="button" style="display:none;background:#fff;color:var(--muted);border:1px solid var(--line);margin-left:8px;">Cancelar edição</button>
+      <span class="fs-status" id="tkStatus"></span>
+    </div>
+    <h4>Tarefas deste cliente</h4><div id="tkList"></div>`;
+  const $ = (id) => el.querySelector('#' + id);
+  el.querySelectorAll('.tk-q').forEach(b => { b.onclick = () => { $('tkPrazo').value = addDaysStr(+b.dataset.n); }; });
+  const reset = () => { editingId = null; $('tkTitulo').value = ''; $('tkPrazo').value = ''; $('tkPrio').value = 'n'; $('tkLink').value = ''; $('tkNotes').value = ''; $('tkFormTitle') && 0; el.querySelector('#tkFormTitle').textContent = 'Nova tarefa'; $('tkCancel').style.display = 'none'; $('tkSave').textContent = 'Salvar tarefa'; };
+  const draw = () => {
+    const arr = [...(tasksCache[key] || [])].sort((a, b) => (a.done - b.done) || ((a.prazo || '9999') .localeCompare(b.prazo || '9999')));
+    if (!arr.length){ $('tkList').innerHTML = '<div class="log-empty">Nenhuma tarefa ainda para este cliente.</div>'; return; }
+    $('tkList').innerHTML = arr.map(t => {
+      const st = taskState(t), [col, lab] = TASK_STATE_STYLE[st];
+      return `<div class="log-entry" style="border-left:4px solid ${col};${t.done ? 'opacity:.6;' : ''}">
+        <div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;">
+          <div style="flex:1;min-width:200px;"><label style="cursor:pointer;"><input type="checkbox" class="tk-done" data-id="${t.id}" ${t.done ? 'checked' : ''}> <b style="${t.done ? 'text-decoration:line-through;' : ''}">${t.prio === 'a' ? '🔥 ' : ''}${tEsc(t.titulo)}</b></label>
+          <div style="font-size:12px;color:${col};font-weight:600;margin-top:2px;">${lab} · ${fmtPrazo(t.prazo)}</div>
+          ${t.link ? `<div style="font-size:12px;color:var(--muted);margin-top:2px;">🔗 ${TASK_KINDS[t.link.kind][0]}: ${tEsc(t.link.label)} <a href="#" class="tk-go" data-id="${t.id}" style="color:var(--teal-deep);">abrir ›</a></div>` : ''}
+          ${t.notes ? `<div style="font-size:12.5px;margin-top:4px;white-space:pre-wrap;">${tEsc(t.notes)}</div>` : ''}</div>
+          <div><button type="button" class="tk-edit" data-id="${t.id}" style="background:#fff;border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer;">✎ Editar</button>
+          <button type="button" class="tk-del" data-id="${t.id}" style="background:#fff;border:1px solid var(--line);color:#B3413B;border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer;">✕</button></div>
+        </div></div>`;
+    }).join('');
+    const find = (id) => (tasksCache[key] || []).find(t => t.id === id);
+    $('tkList').querySelectorAll('.tk-done').forEach(c => { c.onchange = async () => { const t = find(c.dataset.id); if (!t) return; t.done = c.checked; t.doneTs = c.checked ? Date.now() : 0; await saveTasks(key); draw(); }; });
+    $('tkList').querySelectorAll('.tk-del').forEach(b => { b.onclick = async () => { if (!confirm('Excluir esta tarefa?')) return; tasksCache[key] = (tasksCache[key] || []).filter(t => t.id !== b.dataset.id); await saveTasks(key); draw(); }; });
+    $('tkList').querySelectorAll('.tk-edit').forEach(b => { b.onclick = () => { const t = find(b.dataset.id); if (!t) return; editingId = t.id; $('tkTitulo').value = t.titulo; $('tkPrazo').value = t.prazo || ''; $('tkPrio').value = t.prio || 'n'; $('tkNotes').value = t.notes || '';
+      const i = t.link ? opts.findIndex(o => o.kind === t.link.kind && o.id === t.link.id) : -1; $('tkLink').value = i >= 0 ? String(i) : ''; el.querySelector('#tkFormTitle').textContent = 'Editar tarefa'; $('tkCancel').style.display = 'inline-block'; $('tkSave').textContent = 'Salvar alterações'; $('tkTitulo').focus(); }; });
+    $('tkList').querySelectorAll('.tk-go').forEach(a => { a.onclick = (ev) => { ev.preventDefault(); const t = find(a.dataset.id); if (t && t.link) openModal(d, TASK_KINDS[t.link.kind][1]); }; });
+  };
+  $('tkCancel').onclick = reset;
+  $('tkSave').onclick = async () => {
+    const titulo = $('tkTitulo').value.trim(); if (!titulo){ $('tkStatus').textContent = 'Escreva o que precisa ser feito.'; return; }
+    const li = $('tkLink').value, o = li === '' ? null : opts[+li];
+    const link = o ? { kind: o.kind, id: o.id, label: o.label } : null;
+    const arr = tasksCache[key] = tasksCache[key] || [];
+    if (editingId){ const t = arr.find(x => x.id === editingId); if (t) Object.assign(t, { titulo, prazo: $('tkPrazo').value, prio: $('tkPrio').value, notes: $('tkNotes').value.trim(), link }); }
+    else arr.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), titulo, prazo: $('tkPrazo').value, prio: $('tkPrio').value, notes: $('tkNotes').value.trim(), done: false, ts: Date.now(), link });
+    $('tkStatus').textContent = 'Salvando…';
+    try{ await saveTasks(key); $('tkStatus').textContent = '✓ Salvo'; } catch(e){ $('tkStatus').textContent = 'Não consegui salvar na nuvem (ficou só neste aparelho).'; }
+    reset(); draw();
+    const tab = document.querySelector('.modal-tab[data-tab="tarefas"]'); if (tab) tab.textContent = 'Tarefas' + taskTabCount(key);
+  };
+  draw();
+}
+const taskFilter = { when: 'abertas', who: '', prio: '', q: '' };
+function renderTasksView(){
+  const el = document.getElementById('tarefasView'); if (!el) return;
+  const kindOf = (k) => IMPORTERS.some(x => exporterKey(x) === k) ? 'imp' : 'exp';
+  let list = allTasks();
+  const f = taskFilter;
+  list = list.filter(({ key, t }) => {
+    const st = taskState(t);
+    if (f.when === 'abertas' && t.done) return false;
+    if (f.when === 'atrasadas' && st !== 'overdue') return false;
+    if (f.when === 'hoje' && st !== 'today') return false;
+    if (f.when === 'semana' && !['overdue', 'today', 'soon'].includes(st)) return false;
+    if (f.when === 'feitas' && !t.done) return false;
+    if (f.who && kindOf(key) !== f.who) return false;
+    if (f.prio && t.prio !== f.prio) return false;
+    if (f.q && !(`${key} ${t.titulo} ${t.notes || ''} ${t.link ? t.link.label : ''}`.toLowerCase().includes(f.q.toLowerCase()))) return false;
+    return true;
+  }).sort((a, b) => (a.t.done - b.t.done) || (a.t.prazo || '9999').localeCompare(b.t.prazo || '9999') || ((b.t.prio === 'a') - (a.t.prio === 'a')));
+  const open = allTasks().filter(x => !x.t.done), cnt = (s) => open.filter(x => taskState(x.t) === s).length;
+  const btn = (k, t) => `<button data-w="${k}" class="${f.when === k ? 'active' : ''}">${t}</button>`;
+  el.innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+      ${[['⚠ Atrasadas', cnt('overdue'), '#dc2626'], ['● Hoje', cnt('today'), '#ea580c'], ['Próximos 7 dias', cnt('soon'), '#ca8a04'], ['Total abertas', open.length, '#475569']].map(([t, n, c]) => `<div style="background:#fff;border:1px solid var(--line);border-left:4px solid ${c};border-radius:8px;padding:8px 14px;"><div style="font-size:22px;font-weight:700;color:${c};">${n}</div><div style="font-size:11.5px;color:var(--muted);">${t}</div></div>`).join('')}</div>
+    <div class="nav-toggle" id="tkWhen" style="margin-bottom:10px;">${btn('abertas', 'Abertas')}${btn('atrasadas', 'Atrasadas')}${btn('hoje', 'Hoje')}${btn('semana', 'Até 7 dias')}${btn('feitas', 'Feitas')}${btn('todas', 'Todas')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      <select id="tkWho" style="padding:7px;border:1px solid var(--line);border-radius:8px;"><option value="">Importadores e exportadores</option><option value="exp"${f.who === 'exp' ? ' selected' : ''}>Só exportadores</option><option value="imp"${f.who === 'imp' ? ' selected' : ''}>Só importadores</option></select>
+      <select id="tkPrioF" style="padding:7px;border:1px solid var(--line);border-radius:8px;"><option value="">Qualquer prioridade</option><option value="a"${f.prio === 'a' ? ' selected' : ''}>🔥 Só prioridade alta</option></select>
+      <input id="tkQ" type="text" placeholder="🔍 Buscar cliente ou tarefa…" value="${tEsc(f.q)}" style="flex:1;min-width:180px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;">
+    </div>
+    <div id="tkAll">${list.length ? list.map(({ key, t }) => {
+      const st = taskState(t), [col, lab] = TASK_STATE_STYLE[st], co = companyByKey(key);
+      return `<div class="log-entry" style="border-left:4px solid ${col};${t.done ? 'opacity:.6;' : ''}">
+        <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;">
+          <input type="checkbox" class="tka-done" data-key="${tEsc(key)}" data-id="${t.id}" ${t.done ? 'checked' : ''} style="margin-top:4px;">
+          <div style="flex:1;min-width:200px;">
+            <div><b style="${t.done ? 'text-decoration:line-through;' : ''}">${t.prio === 'a' ? '🔥 ' : ''}${tEsc(t.titulo)}</b></div>
+            <div style="font-size:12px;margin-top:2px;"><a href="#" class="tka-open" data-key="${tEsc(key)}" data-tab="tarefas" style="color:var(--teal-deep);font-weight:600;">${tEsc(co ? (co.trade || co.name) : key)}</a> <span style="color:var(--muted);">(${kindOf(key) === 'imp' ? 'importador' : 'exportador'})</span> · <span style="color:${col};font-weight:600;">${lab} · ${fmtPrazo(t.prazo)}</span></div>
+            ${t.link ? `<div style="font-size:12px;color:var(--muted);margin-top:2px;">🔗 ${TASK_KINDS[t.link.kind][0]}: ${tEsc(t.link.label)} <a href="#" class="tka-open" data-key="${tEsc(key)}" data-tab="${TASK_KINDS[t.link.kind][1]}" style="color:var(--teal-deep);">abrir ›</a></div>` : ''}
+            ${t.notes ? `<div style="font-size:12.5px;margin-top:4px;white-space:pre-wrap;">${tEsc(t.notes)}</div>` : ''}
+          </div></div></div>`;
+    }).join('') : '<div class="log-empty">Nenhuma tarefa neste filtro. Para criar uma, abra o perfil de um cliente e vá na aba "Tarefas".</div>'}</div>`;
+  el.querySelectorAll('#tkWhen button').forEach(b => { b.onclick = () => { taskFilter.when = b.dataset.w; renderTasksView(); }; });
+  el.querySelector('#tkWho').onchange = (e) => { taskFilter.who = e.target.value; renderTasksView(); };
+  el.querySelector('#tkPrioF').onchange = (e) => { taskFilter.prio = e.target.value; renderTasksView(); };
+  el.querySelector('#tkQ').oninput = (e) => { taskFilter.q = e.target.value; clearTimeout(renderTasksView._t); renderTasksView._t = setTimeout(() => { renderTasksView(); const q = document.getElementById('tkQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 350); };
+  el.querySelectorAll('.tka-done').forEach(c => { c.onchange = async () => { const t = (tasksCache[c.dataset.key] || []).find(x => x.id === c.dataset.id); if (!t) return; t.done = c.checked; t.doneTs = c.checked ? Date.now() : 0; await saveTasks(c.dataset.key); renderTasksView(); }; });
+  el.querySelectorAll('.tka-open').forEach(a => { a.onclick = (ev) => { ev.preventDefault(); const co = companyByKey(a.dataset.key); if (co) openModal(co, a.dataset.tab); }; });
+}
+
 /* ---------- Navigation: Exporters x Referrals & feedback ---------- */
 let currentNav = 'exporters';
 
@@ -5539,6 +5642,9 @@ function setNav(which){
   document.getElementById('navCotTar').classList.toggle('active', which === 'cottar');
   document.getElementById('navFeedbacks').classList.toggle('active', which === 'feedbacks');
   document.getElementById('navAtividades').classList.toggle('active', which === 'atividades');
+  document.getElementById('navTarefas').classList.toggle('active', which === 'tarefas');
+  const tarOn = which === 'tarefas';
+  document.getElementById('tarefasView').style.display = tarOn ? 'block' : 'none';
   const gridOn = which === 'exporters';
   const impOn = which === 'importers';
   const cotTarOn = which === 'cottar';
@@ -5555,23 +5661,26 @@ function setNav(which){
   document.getElementById('feedbacksView').style.display = feedbacksOn ? 'block' : 'none';
   document.getElementById('mainTitle').textContent = gridOn
     ? (activeFruit ? `Exportadores que trabalham com ${ptFruit(activeFruit)}` : 'Todos os exportadores')
-    : (impOn ? 'Importadores (compradores no exterior)' : (cotTarOn ? 'Cotações e Tarifas' : (atvOn ? 'Atividades' : 'Feedbacks')));
+    : (impOn ? 'Importadores (compradores no exterior)' : (cotTarOn ? 'Cotações e Tarifas' : (atvOn ? 'Atividades' : (tarOn ? 'Tarefas' : 'Feedbacks'))));
   document.getElementById('mainSub').textContent = gridOn
     ? document.getElementById('mainSub').textContent
     : (impOn ? importersSubtitle()
         : (cotTarOn
         ? 'Cotações já pedidas por cliente, e o tarifário aéreo de compra pra montar novas propostas'
-        : (atvOn ? 'Tudo que você registrou no HBI, em lista e em Excel no formato do relatório de atividades do Agendor' : 'Primeiro contato, reuniões em feira, e indicações — tudo por cliente')));
-  document.getElementById('newExporterBtn').style.display = (impOn || cotTarOn || feedbacksOn || atvOn) ? 'none' : 'inline-block';
+        : (atvOn ? 'Tudo que você registrou no HBI, em lista e em Excel no formato do relatório de atividades do Agendor' : tarOn ? 'Resumo de todas as tarefas, de todos os clientes' : 'Primeiro contato, reuniões em feira, e indicações — tudo por cliente')));
+  document.getElementById('newExporterBtn').style.display = (impOn || cotTarOn || feedbacksOn || atvOn || tarOn) ? 'none' : 'inline-block';
   document.getElementById('newImporterBtn').style.display = impOn ? 'inline-block' : 'none';
   if (impOn) renderImportersView();
   if (cotTarOn) setCotTarMode(ctMode);
   if (feedbacksOn) renderFeedbacksView();
   if (atvOn) renderAtividadesView();
+  if (tarOn) renderTasksView();
+  renderTaskAlerts();
   if (gridOn){ render(); renderExportersToolbar(); }   // coming back to Exportadores: recompute its title and count
 }
 document.getElementById('navExporters').addEventListener('click', () => setNav('exporters'));
 document.getElementById('navAtividades').addEventListener('click', () => setNav('atividades'));
+document.getElementById('navTarefas').addEventListener('click', () => setNav('tarefas'));
 document.getElementById('navImporters').addEventListener('click', () => setNav('importers'));
 document.getElementById('navCotTar').addEventListener('click', () => setNav('cottar'));
 document.getElementById('navFeedbacks').addEventListener('click', () => setNav('feedbacks'));
@@ -5595,7 +5704,6 @@ document.getElementById('fbModeIndicacoes').addEventListener('click', () => { fe
 
 let marketFilter = 'all'; // all | opportunity | new
 
-// ---- Weekly DUE spreadsheet import: finds exporters not yet in the registry ----
 function normalizeName(s){
   s = (s || '').toString();
   s = s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
@@ -5608,7 +5716,6 @@ function commonPrefixLen(a, b){
   return i;
 }
 
-// ---- Manual aliases: teaches the matcher about names it can never guess on its own
 let exporterAliases = {}; // normalized alias name -> exporterKey
 async function getExporterAliases(){
   try{
@@ -5621,7 +5728,6 @@ async function setExporterAliases(obj){
 }
 async function loadExporterAliases(){
   exporterAliases = await getExporterAliases();
-  // Confirmed by Carol: this government-data name is the same company as "Adelpho".
   const SEED_ALIASES = [
     ['CHRISTOFOLI VALINHOS COMERCIO DE FRUTAS LTDA', 'ADELPHO'],
     ['TEHA AGRONEGOCIOS LTDA', 'ADELPHO'],
@@ -5642,7 +5748,6 @@ async function addExporterAlias(aliasNameRaw, targetKey){
   await setExporterAliases(exporterAliases);
 }
 
-// ---- Tracks companies converted from one type to the other (Exportador <-> Importador),
 let convertedTypes = {}; // normalized name -> 'importer' | 'exporter' (the type it now IS)
 async function getConvertedTypes(){
   try{
@@ -5662,7 +5767,6 @@ async function markConverted(nameRaw, newType){
 }
 
 function buildMatchCandidates(){
-  // Precomputes normalized trade/name once per company — reused across many findExporterMatch
   const list = [];
   [...EXPORTERS, ...IMPORTERS].forEach(d => {
     list.push({ d, normTrade: normalizeName(d.trade), normName: normalizeName(d.name) });
@@ -5717,7 +5821,6 @@ function guessFruitsForProducts(produtos){
   return [...found];
 }
 
-// ---- Tier by number of shipments (used by the LPCO / DU-E import below) ----
 function tierForShipmentCount(n){
   if (n >= 100) return 'High volume';
   if (n >= 20) return 'Regular';
@@ -5725,7 +5828,6 @@ function tierForShipmentCount(n){
   return 'Prospect';
 }
 
-// A company can have several CNPJs (matriz + filiais): the field holds them separated by commas.
 const cnpjDigits = (s) => (s || '').toString().replace(/\D/g, '');
 const cnpjRoot = (s) => cnpjDigits(s).slice(0, 8);
 function parseCnpjs(text){
@@ -5742,7 +5844,6 @@ function cnpjIndex(){
   EXPORTERS.forEach(d => parseCnpjs(d.cnpj).forEach(x => { const dg = cnpjDigits(x); if (dg.length === 14){ full[dg] = d; (root[dg.slice(0, 8)] = root[dg.slice(0, 8)] || new Set()).add(d); } }));
   return { full, root };
 }
-// exact CNPJ first; otherwise the same root (another sede of the same company), if it points at ONE registry company
 function matchByCnpj(list, idx){
   const dgs = list.map(cnpjDigits).filter(x => x.length === 14);
   for (const dg of dgs) if (idx.full[dg]) return idx.full[dg];
@@ -5753,7 +5854,6 @@ function matchByCnpj(list, idx){
 const TIER_ORDER = ['Prospect', 'Occasional', 'Regular', 'High volume'];
 const maxTier = (a, b) => TIER_ORDER.indexOf(a) >= TIER_ORDER.indexOf(b) ? a : b;
 
-// ONE spreadsheet for everything: the LPCO report's "Detalhe DUEs" sheet. Its "Registro" column says
 async function handleDueFileImport(file){
   const statusEl = document.getElementById('importDueStatus');
   statusEl.textContent = 'Lendo arquivo…';
@@ -5767,7 +5867,6 @@ async function handleDueFileImport(file){
     }
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
 
-    // Column names can vary a little between weekly exports, so match loosely. Careful: "CNPJ Exportador"
     const cols = rows.length ? Object.keys(rows[0]) : [];
     const findCol = (re) => cols.find(c => re.test(c)) || null;
     const exporterCol = findCol(/exportador.*nome|nome.*exportador/i) || cols.find(c => /exportador/i.test(c) && !/cnpj/i.test(c)) || 'Exportador Nome';
@@ -5780,7 +5879,6 @@ async function handleDueFileImport(file){
     const dueCol = findCol(/n[uú]mero.*due|^due$/i);
     const portCol = findCol(/porto/i), pesoCol = findCol(/peso/i);
 
-    // A shipment is a DU-E number, not a spreadsheet row (one DU-E has several item rows).
     const mk = () => ({ produtos: new Set(), paises: new Set(), cnpj: '', cnpjs: new Set(), all: new Set(), h: new Set(), o: new Set() });
     const byExporter = {}, byImporter = {}, pairs = {}, ships = {};
     let rowsH = 0, rowsO = 0, rowsU = 0;
@@ -5816,7 +5914,6 @@ async function handleDueFileImport(file){
         rec[5] += Number(String(pesoCol ? r[pesoCol] : 0).replace(',', '.')) || 0;
       }
     });
-    // If the same DU-E shows up both as Hevile and as other, it is ours.
     [byExporter, byImporter].forEach(m => Object.values(m).forEach(i => { i.o = new Set([...i.o].filter(x => !i.h.has(x))); }));
 
     const totalExporters = Object.keys(byExporter).length, totalImporters = Object.keys(byImporter).length;
@@ -5824,9 +5921,7 @@ async function handleDueFileImport(file){
     await new Promise(r => setTimeout(r, 0));
     const cands = buildMatchCandidates();
 
-    // exporter -> importers, as the small records the cards read (max 60 strongest per exporter)
     const relList = (rel) => Object.entries(rel).map(([i, x]) => ({ i, n: x.all.size, h: x.h.size, p: guessFruitsForProducts([...x.produtos]), d: x.last })).sort((a, b) => b.n - a.n).slice(0, 60);
-    // Groups every name that points at the same registry company, then splits what we found into:
     const cnpjIdx = cnpjIndex();
     const split = (byName, list) => {
       const known = {}, novos = [];
@@ -5852,7 +5947,6 @@ async function handleDueFileImport(file){
     };
     const exp = split(byExporter, EXPORTERS), imp = split(byImporter, IMPORTERS);
 
-    // Never downgrade: shipments only go up (history from older imports is kept) and tier only rises.
     const updExp = exp.known.filter(e => e.h.size > 0).map(e => {
       const before = { shipments: e.d.shipments || 0, tier: e.d.tier || 'Prospect', active: !!e.d.active };
       const ship = Math.max(before.shipments, e.h.size);
@@ -5863,7 +5957,6 @@ async function handleDueFileImport(file){
       const before = { shipments: e.d.shipments || 0 };
       return { d: e.d, nome: e.nomes.join(' / '), h: e.h.size, before, after: { shipments: Math.max(before.shipments, e.h.size) } };
     }).filter(u => u.before.shipments !== u.after.shipments).sort((a, b) => b.h - a.h);
-    // Registry prospects that competitors already ship with (and Hevile never did): hot leads.
     const leads = exp.known.filter(e => e.h.size === 0 && e.o.size > 0 && isProspect(e.d) && !(e.d.shipments > 0))
       .map(e => ({ nome: e.d.trade, o: e.o.size })).sort((a, b) => b.o - a.o);
 
@@ -5879,7 +5972,6 @@ async function handleDueFileImport(file){
       ? `${dueHevile.size} DU-E Hevile · ${dueOutro.size} de outros clientes`
       : 'a planilha não tem a coluna "Registro" (tratei tudo como mercado, sem separar o que é Hevile)';
     statusEl.textContent = `${totalExporters} exportadores e ${totalImporters} importadores de fruta · ${resumo}`;
-    // CNPJs the report shows for companies already in the registry (another sede, or one not filled in yet)
     const cnpjAdds = exp.known.map(e => {
       const have = parseCnpjs(e.d.cnpj), haveDg = new Set(have.map(cnpjDigits));
       const add = [...e.cnpjs].filter(x => cnpjDigits(x).length === 14 && !haveDg.has(cnpjDigits(x)) && (!have.length || have.some(h => cnpjRoot(h) === cnpjRoot(x))));
@@ -5917,7 +6009,6 @@ function openDueImportReview(R){
   const overlay = document.getElementById('overlay');
   const modal = document.getElementById('modalContent');
   const { updExp, updImp, oursNovosExp, oursNovosImp, bizExp, bizImp, leads, relKnown, cnpjAdds, shipKnown } = R;
-  // Stable ids assigned ONCE, independent of array position — so marking one entry as an alias
   let sidCounter = 0;
   [...oursNovosExp, ...bizExp].forEach(n => { if (n._sid == null) n._sid = 'e' + (sidCounter++); });
   [...oursNovosImp, ...bizImp].forEach(n => { if (n._sid == null) n._sid = 'i' + (sidCounter++); });
@@ -5984,7 +6075,6 @@ function openDueImportReview(R){
         await addExporterAlias(entry.nome, exporterKey(existing));
         const idx = list.findIndex(x => x._sid === sid);
         if (idx !== -1) list.splice(idx, 1);
-        // Remove just this one row from the DOM — every other row's checkboxes stay as the user left them.
         const row = document.querySelector(`.due-review-row[data-row-sid="${sid}"]`);
         if (row) row.remove();
         const container = document.getElementById(containerId);
@@ -6010,7 +6100,6 @@ function openDueImportReview(R){
       a.d.cnpj = joinCnpjs(a.d.cnpj, a.add.join(', ')); cnpjSaved++;
       await setContactOverride(exporterKey(a.d), { cnpj: a.d.cnpj });
     }
-    // 1) registry companies that are really ours
     const appliedExp = [], appliedImp = [];
     updExp.forEach(u => {
       const cb = document.querySelector(`.due-upd-exp[data-id="${exporterKey(u.d).replace(/"/g, '&quot;')}"]`);
@@ -6030,7 +6119,6 @@ function openDueImportReview(R){
     await Promise.all(relKnown.map(x => saveMarketRelations(exporterKey(x.d), x.rels)));
     await Promise.all(shipKnown.map(x => saveShipLog(exporterKey(x.d), x.ships)));
 
-    // 2) new exporters: Hevile clients (active, tier by DU-E count) and new business (prospects)
     const customExp = await getCustomExporters();
     let addedH = 0, addedBiz = 0;
     const newRels = [], newShips = [];
@@ -6052,7 +6140,6 @@ function openDueImportReview(R){
     await Promise.all(newRels.map(([k, rels]) => saveMarketRelations(k, rels)));
     await Promise.all(newShips.map(([k, s]) => saveShipLog(k, s)));
 
-    // 3) new importers
     const customImp = await getCustomImporters();
     const addImp = (n, prefix, ours) => {
       if (!picked(prefix, n)) return;
@@ -6076,7 +6163,6 @@ function openDueImportReview(R){
   };
 }
 
-// Cross-references LPCO/DU-E market data (which records real shipment relationships between
 let marketFlatIndexCache = null;
 function marketFlatIndex(){
   if (marketFlatIndexCache) return marketFlatIndexCache;
@@ -6098,7 +6184,6 @@ function normPrefixMatch(a, b){
   return a === b || commonPrefixLen(a, b) >= 8;
 }
 
-// ---- Exporter <-> importer relationships learned from the weekly LPCO / DU-E reports ----
 let marketRelations = {}; // exporterKey -> [{ i: importer, n: DU-Es, h: Hevile DU-Es, p: [fruits] }]
 async function loadMarketRelations(){
   marketRelations = {};
@@ -6123,7 +6208,6 @@ async function saveMarketRelations(key, incoming){
   marketRelations[key] = arr;
   await backendSet('hevile_rel:' + key, JSON.stringify(arr));
 }
-// Names this company was merged away from (so the old name still finds its market data)
 function aliasNormsFor(d){
   const k = exporterKey(d);
   return Object.entries(exporterAliases).filter(([alias, target]) => target === k).map(([alias]) => alias);
@@ -6145,7 +6229,6 @@ function getImportersForExporter(exp){
     if ((r.d || '') > b.ultimo) b.ultimo = r.d;
     (r.p || []).forEach(p => b.produtos.add(p));
   });
-  // the Embarques tab and this list must tell the same story: every importer that has a shipment there is here too
   const sh = {};
   (shipLog[exporterKey(exp)] || []).forEach(a => { const o = sh[nn(a[2])] || (sh[nn(a[2])] = { name: a[2], dues: new Set(), h: new Set(), p: new Set(), last: '' }); o.dues.add(a[1]); if (a[6] === 'H') o.h.add(a[1]); o.p.add(a[3]); if ((a[0] || '') > o.last) o.last = a[0]; });
   Object.entries(sh).forEach(([k, o]) => {
@@ -6192,10 +6275,8 @@ function getExportersForImporter(imp){
   return Object.values(byExporter).map(v => ({ ...v, produtos: [...v.produtos] })).sort((a,b) => b.eventos - a.eventos);
 }
 
-// A merge folds EVERYTHING the system keeps about the removed company into the one that stays.
 async function mergeCompanyData(src, srcKey, tgt, tgtKey, isImporter){
   const uniq = a => [...new Set(a)];
-  // fruits + confirmed varieties
   tgt.all_fruits = uniq([...(tgt.all_fruits || []), ...(src.all_fruits || [])]);
   if (isImporter) tgt.products = [...tgt.all_fruits];
   await setProspectFruitOverrides(tgtKey, tgt.all_fruits);
@@ -6205,12 +6286,10 @@ async function mergeCompanyData(src, srcKey, tgt, tgtKey, isImporter){
   });
   tgt.variety_confirmed = vc;
   if (Object.keys(vc).length) await setVarietyOverride(tgtKey, vc);
-  // contact + identifiers (keeps what the staying company already has, fills the blanks from the other)
   tgt.phone = tgt.phone || src.phone || ''; tgt.email = tgt.email || src.email || '';
   ['site', 'address', 'cidade', 'uf', 'agendorOrgId', 'agendorNotesDealId'].forEach(f => { if (!tgt[f] && src[f]) tgt[f] = src[f]; });
   tgt.cnpj = joinCnpjs(tgt.cnpj, src.cnpj) || undefined;
   await setContactOverride(tgtKey, { trade: tgt.trade, display: tgt.display, phone: tgt.phone || undefined, email: tgt.email || undefined, site: tgt.site || null, cnpj: tgt.cnpj || null, address: tgt.address, cidade: tgt.cidade, uf: tgt.uf, agendorOrgId: tgt.agendorOrgId, agendorNotesDealId: tgt.agendorNotesDealId });
-  // numbers
   tgt.shipments = (tgt.shipments || 0) + (src.shipments || 0);
   if (isImporter){
     tgt.weight = (tgt.weight || 0) + (src.weight || 0);
@@ -6230,7 +6309,6 @@ async function mergeCompanyData(src, srcKey, tgt, tgtKey, isImporter){
       .forEach(f => { if (tgt[f] !== undefined) own[oi][f] = tgt[f]; });
     await setC(own);
   }
-  // history: cotações, indicações, primeiro contato, reuniões em feira, feedback
   const [sq, tq] = await Promise.all([getQuotes(srcKey), getQuotes(tgtKey)]);
   if (sq.length){ await setQuotes(tgtKey, [...tq, ...sq]); quotesCache[tgtKey] = [...tq, ...sq]; }
   const [sr, tr] = await Promise.all([getReferrals(srcKey), getReferrals(tgtKey)]);
@@ -6244,7 +6322,6 @@ async function mergeCompanyData(src, srcKey, tgt, tgtKey, isImporter){
     const tgtFeedback = await getFeedback(tgtKey);
     await setFeedback(tgtKey, tgtFeedback ? tgtFeedback + '\n\n---\n\n' + srcFeedback : srcFeedback);
   }
-  // market relations (importers it ships to) + names, so the old name still finds its market data
   if (marketRelations[srcKey] && marketRelations[srcKey].length) await saveMarketRelations(tgtKey, marketRelations[srcKey]);
   if (shipLog[srcKey] && shipLog[srcKey].length) await saveShipLog(tgtKey, shipLog[srcKey]);
   if (actLog[srcKey] && actLog[srcKey].length){ actLog[tgtKey] = [...actLog[srcKey], ...(actLog[tgtKey] || [])]; await persistActLog(tgtKey); }
@@ -6253,13 +6330,11 @@ async function mergeCompanyData(src, srcKey, tgt, tgtKey, isImporter){
 }
 
 function buildUnifiedImporters(){
-  // Merges the two importer data sources into one list: IMPORTERS (real Hevile shipment
   function resolvedImporterKey(nameRaw){
     const nk = normalizeName(nameRaw);
     if (exporterAliases[nk]) return normalizeName(exporterAliases[nk]);
     return nk;
   }
-  // An importer that's been merged into another (via "🔗 Já é o mesmo que...") has an alias
   const activeImporters = IMPORTERS.filter(imp => {
     const aliasTarget = exporterAliases[normalizeName(imp.name)];
     if (aliasTarget && normalizeName(aliasTarget) !== normalizeName(imp.name)) return false;
@@ -6308,7 +6383,6 @@ function buildUnifiedImporters(){
 
   Object.entries(marketGroups).forEach(([rk, rows]) => {
     if (usedMarketKeys.has(rk)) return;
-    // if this resolved key actually matches a real importer by name (not just an alias target
     merged.push({ kind: 'market-only', data: mergeMarketRows(rows), market: mergeMarketRows(rows) });
   });
 
@@ -6355,7 +6429,6 @@ function unifiedImporterCard(item){
   }
 }
 
-// Same number as the "Todos" button: the registry (importers Hevile shipped with or imported from the reports) + buyers that only show up in the market data
 function importersSubtitle(){
   const u = buildUnifiedImporters(), reg = u.filter(i => i.kind === 'importer').length;
   return `${u.length} compradores no exterior — ${reg} do cadastro (histórico de embarques) + ${u.length - reg} só na inteligência de mercado (LPCO/DU-E), que ainda não estão no cadastro`;
@@ -6476,7 +6549,6 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 
 /* ---------- New prospects (not yet a Hevile client) — shown via badge in the main Exportadores grid ---------- */
 function isProspect(d){ return d.role !== 'Importer' && !d.active && (d.tier === 'Prospect' || d.tier === 'Manually added'); }
-// importer: a prospect until Hevile ships with it (or until marked by hand either way)
 const isProspectImp = (d) => d.prospect !== undefined ? d.prospect : !(d.shipments > 0);
 
 /* ---------- Editing a prospect's fruit list as you learn more about them ---------- */
@@ -6484,7 +6556,6 @@ async function setProspectFruitOverrides(key, arr){
   await backendSet('hevile_prospect_fruits:' + key, JSON.stringify(arr));
 }
 async function setContactOverride(key, contact){
-  // Partial saves (Agendor id, a merge...) keep every field already saved for this company.
   let prev = {};
   try{ const v = await backendGet('hevile_contact:' + key); if (v) prev = JSON.parse(v) || {}; } catch(e){ /* none yet */ }
   const next = { ...prev };
@@ -6528,7 +6599,6 @@ async function loadContactOverrides(){
     } catch(e){ /* skip */ }
   });
 }
-// Fruits live in all_fruits (what the profile edits). Importers keep a mirror in `products` (what their list card
 let removedKeys = [];
 async function loadRemoved(){
   try{ const v = await backendGet('hevile_removed'); removedKeys = v ? JSON.parse(v) : []; } catch(e){ removedKeys = []; }
@@ -6608,7 +6678,6 @@ let feiraCalMonth = new Date().getMonth();
 let feiraCalYear = new Date().getFullYear();
 let feiraCalExpandedDays = new Set(); // which days show all events instead of the 4-item preview
 
-// "Embarques (LPCO)" tab: every shipment the LPCO reports show for this company (final client, fruit, port, weight)
 function renderShipPane(d){
   const el = document.getElementById('shipPane');
   if (!el) return;
@@ -6723,7 +6792,6 @@ function renderFeiraCalendarHtml(filter){
     }
   });
 
-  // legend: unique fair/CIA names in this month
   const namesThisMonth = [...new Set(events.filter(e => {
     const [y,m] = e.dataDia.split('-').map(Number);
     return y === feiraCalYear && (m-1) === feiraCalMonth;
@@ -6946,8 +7014,6 @@ function renderClienteGroups(filter){
   });
 }
 
-// An indication is saved in the profile where it was typed, pointing to the other company (importerKey, or just its name).
-// These helpers let the OTHER company see it too.
 const companyByKey = (k) => EXPORTERS.find(x => exporterKey(x) === k) || IMPORTERS.find(x => exporterKey(x) === k);
 function referralMirrors(d, key){   // indications registered in other companies' profiles that point to this company (read-only here)
   const names = [normalizeName(d.trade), normalizeName(d.name)].filter(Boolean), out = [];
@@ -7048,7 +7114,6 @@ function renderFbGroups(filter){
     return;
   }
 
-  // primeirocontato
   const groups = buildFirstContactCompanyGroups().filter(g => !filter || g.display.toLowerCase().includes(filter));
   if (!groups.length){
     wrap.innerHTML = '<div class="empty">Nenhum primeiro contato encontrado. Abra um exportador ou importador e use a aba "Primeiro Contato" pra registrar o primeiro.</div>';
@@ -7485,6 +7550,7 @@ loadExporterAliases().then(() => { render(); if (currentNav === 'importers') ren
 loadConvertedTypes().then(() => { render(); if (currentNav === 'importers') renderImportersView(); });
 loadCiaFeesCache();
 const customReady = Promise.all([loadCustomExporters(), loadCustomImporters()]); // the saved extras below need these companies to exist first
+customReady.then(loadTasks);
 customReady.then(loadRemoved).then(() => { renderStats(); render(); if (currentNav === 'importers') renderImportersView(); });
 customReady.then(loadShipLog).then(loadShipSeed);
 customReady.then(loadActLog);
@@ -7494,7 +7560,6 @@ customReady.then(loadStatsOverrides).then(applyImporterHistory).then(() => { ren
 customReady.then(loadVarietyOverrides);
 customReady.then(loadMarketRelations).then(() => { render(); if (currentNav === 'importers') renderImportersView(); });
 
-// One-time fix: a few exporter names had small typos ("A" added / suffix mismatch) versus
 (async function fixExporterKeysOnce(){
   const RENAMES = [
     ['INTERFRUITA ALIMENTOS LTDA', 'INTERFRUIT ALIMENTOS LTDA'],
@@ -7527,7 +7592,6 @@ customReady.then(loadMarketRelations).then(() => { render(); if (currentNav === 
   render();
 })();
 
-// One-off fix: "ALABARSE COMERCIO DE FRUTAS LTDA" (a Prospect from the ABRAFRUTAS directory)
 (async function fixAlabarseDuplicateOnce(){
   if (localStorage.getItem('hevile_alabarse_fix_done') === 'yes') return;
   const REAL_KEY = 'Alabarse Comercio de Frutas LTDA';
