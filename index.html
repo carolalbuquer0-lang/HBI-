@@ -3609,7 +3609,7 @@ function inferFromAddress(addr){   // "..., Sooretama - ES, 29927-000" or "... M
   String(addr || '').replace(/([A-Za-zÀ-ú' ]{3,}?)\s*[-\/]\s*([A-Z]{2})\b/g, (m, city, uf) => { if (UFS.includes(uf)) best = { cidade: city.trim().replace(/\s+/g, ' ').replace(/\b(\w)(\w*)/g, (x, a, b) => a.toUpperCase() + b.toLowerCase()), uf }; return m; });
   return best;
 }
-const HBI_BUILD = '2026-12-04 19:00';   // bumped on every delivery; shown in the sidebar and compared by the update check below
+const HBI_BUILD = '2026-12-07 09:30';   // bumped on every delivery; shown in the sidebar and compared by the update check below
 const IMPORTER_HISTORY = {"sweet frut":1074,"torres fre":379,"el sol bra":102,"one world":151,"nour gener":158,"jinwon tra":105,"mc garlet":80,"trust gree":120,"marz produ":85,"prima frut":161,"vega produ":43,"dps m s lt":119,"arghya ent":71,"pommer fre":13,"minor weir":66,"barakat qu":62,"hlb tropic":62,"jumbo plus":30,"westfalia":116,"evergreen":44,"baraka mix":49,"yes fresh":11,"swg domini":14,"siwon inte":27,"tmk veg lt":49,"neta sas":32,"kibsons in":43,"mideumga k":18,"belen trad":13,"sunny fres":35,"direct pro":38,"ingmar heu":29,"j c tropic":8,"shin pyung":22,"yex bv":40,"unifruta l":25,"nextbrix":15,"am fresh u":18,"tropical a":2,"a commerce":11,"delina inc":4,"supreme fr":3,"fresh trop":2,"jj global":2,"mango al j":5,"tamisha tr":5,"sunjai co":7,"everyday p":1,"exotic roo":10,"hermanos f":1,"transfood":17,"satori s a":8,"golden tro":2,"courchesne":2,"roveg frui":1,"veggie fru":14,"jamaica fr":24,"wealmoor l":21,"malaga nat":7,"peter gild":1,"amazon pro":3,"mission pr":4,"georges he":6,"grupo jbp":18,"kdam food":20,"m s c f b":8,"helmy limi":17,"alimentari":1,"cultipalta":10,"anima so e":5,"eagle trad":1,"kenpro imp":16,"ludite s a":4,"planet pro":11,"mercajara":2,"great ocea":169,"tk interna":17,"fresh make":2,"ehwa fresh":2,"fresh dire":4,"yokorei co":1,"fruticril":1,"dekalb far":139,"exotica sa":4,"bing bing":1,"frontier f":5,"kacha baza":4,"fmx food m":3,"sas magell":2,"internatio":33,"sh pratt g":4,"celine k p":32,"inwoo inte":11,"gaia inter":2,"caribbean":24,"maya foods":62,"trops impo":3,"arc en cie":26,"nouna and":2,"sasu venex":1,"optimize i":1,"celestee b":3,"phoenix in":1,"c h robins":1,"samjoo mar":2,"luis vicen":2,"pearlmark":6,"panorama p":2,"global tra":14,"matzell tr":1,"frutos tro":2,"origin far":2,"granmar pr":131,"importador":8,"world mark":1};
 const histOf = (s) => {   // match on the first 10 letters of the name (ignoring a leading "consignee buyer")
   const n = normTxt(s).replace(/[^a-z0-9]+/g, ' ').trim().replace(/^consignee (buyer )?/, '');
@@ -5469,6 +5469,8 @@ async function renderAtividadesView(){
 
 
 /* ---------- Tarefas: per client (exporter or importer), optionally tied to a quote, referral, meeting, first contact or shipment ---------- */
+const GERAL_KEY = '__geral';
+const GERAL_CO = { name: '__geral', trade: 'Sem cliente (minhas tarefas)' };
 let tasksCache = {};   // key -> [{ id, titulo, prazo 'YYYY-MM-DD' | '', prio 'n'|'a', notes, done, doneTs, ts, link: { kind, id, label } | null }]
 const TASK_KINDS = { cotacao: ['Cotação', 'cotacoes'], indicacao: ['Indicação', 'historico'], feira: ['Reunião em feira', 'feira'], primeiro: ['Primeiro contato', 'primeirocontato'], embarque: ['Embarque', 'embarques'] };
 const tEsc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -5532,7 +5534,7 @@ function renderTaskPane(d){
       <div class="cf-row">
         <input type="date" id="tkPrazo" title="Prazo">
         <select id="tkPrio" style="flex:0 0 130px;"><option value="n">Normal</option><option value="a">🔥 Alta</option></select>
-        <select id="tkLink" style="flex:1; min-width:180px;"><option value="">Sem vínculo (tarefa geral do cliente)</option>${opts.map((o, i) => `<option value="${i}">${TASK_KINDS[o.kind][0]}: ${tEsc(o.label)}</option>`).join('')}</select>
+        <select id="tkLink" style="flex:1; min-width:180px;${key === GERAL_KEY ? 'display:none;' : ''}"><option value="">Sem vínculo (tarefa geral do cliente)</option>${opts.map((o, i) => `<option value="${i}">${TASK_KINDS[o.kind][0]}: ${tEsc(o.label)}</option>`).join('')}</select>
       </div>
       <div class="cf-row" style="margin-bottom:6px;">
         <button type="button" class="tk-q" data-n="0" style="background:#fff;color:var(--pf-navy);flex:0 0 auto;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;">Hoje</button>
@@ -5545,7 +5547,7 @@ function renderTaskPane(d){
       <button id="tkCancel" type="button" style="display:none;background:#fff;color:var(--muted);border:1px solid var(--line);margin-left:8px;">Cancelar edição</button>
       <span class="fs-status" id="tkStatus"></span>
     </div>
-    <h4>Tarefas deste cliente</h4><div id="tkList"></div>`;
+    <h4>${key === GERAL_KEY ? 'Minhas tarefas (sem cliente)' : 'Tarefas deste cliente'}</h4><div id="tkList"></div>`;
   const $ = (id) => el.querySelector('#' + id);
   el.querySelectorAll('.tk-q').forEach(b => { b.onclick = () => { $('tkPrazo').value = addDaysStr(+b.dataset.n); }; });
   const reset = () => { editingId = null; $('tkTitulo').value = ''; $('tkPrazo').value = ''; $('tkPrio').value = 'n'; $('tkLink').value = ''; $('tkNotes').value = ''; $('tkFormTitle') && 0; el.querySelector('#tkFormTitle').textContent = 'Nova tarefa'; $('tkCancel').style.display = 'none'; $('tkSave').textContent = 'Salvar tarefa'; };
@@ -5589,7 +5591,7 @@ function renderTaskPane(d){
 const taskFilter = { when: 'abertas', who: '', prio: '', q: '' };
 function renderTasksView(){
   const el = document.getElementById('tarefasView'); if (!el) return;
-  const kindOf = (k) => IMPORTERS.some(x => exporterKey(x) === k) ? 'imp' : 'exp';
+  const kindOf = (k) => k === GERAL_KEY ? 'geral' : (IMPORTERS.some(x => exporterKey(x) === k) ? 'imp' : 'exp');
   let list = allTasks();
   const f = taskFilter;
   list = list.filter(({ key, t }) => {
@@ -5610,7 +5612,7 @@ function renderTasksView(){
       ${[['⚠ Atrasadas', cnt('overdue'), '#dc2626'], ['● Hoje', cnt('today'), '#ea580c'], ['Próximos 7 dias', cnt('soon'), '#ca8a04'], ['Total abertas', open.length, '#475569']].map(([t, n, c]) => `<div style="background:#fff;border:1px solid var(--line);border-left:4px solid ${c};border-radius:8px;padding:8px 14px;"><div style="font-size:22px;font-weight:700;color:${c};">${n}</div><div style="font-size:11.5px;color:var(--muted);">${t}</div></div>`).join('')}</div>
     <div class="nav-toggle" id="tkWhen" style="margin-bottom:10px;">${btn('abertas', 'Abertas')}${btn('atrasadas', 'Atrasadas')}${btn('hoje', 'Hoje')}${btn('semana', 'Até 7 dias')}${btn('feitas', 'Feitas')}${btn('todas', 'Todas')}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-      <select id="tkWho" style="padding:7px;border:1px solid var(--line);border-radius:8px;"><option value="">Importadores e exportadores</option><option value="exp"${f.who === 'exp' ? ' selected' : ''}>Só exportadores</option><option value="imp"${f.who === 'imp' ? ' selected' : ''}>Só importadores</option></select>
+      <select id="tkWho" style="padding:7px;border:1px solid var(--line);border-radius:8px;"><option value="">Importadores e exportadores</option><option value="exp"${f.who === 'exp' ? ' selected' : ''}>Só exportadores</option><option value="imp"${f.who === 'imp' ? ' selected' : ''}>Só importadores</option><option value="geral"${f.who === 'geral' ? ' selected' : ''}>Só sem cliente</option></select>
       <select id="tkPrioF" style="padding:7px;border:1px solid var(--line);border-radius:8px;"><option value="">Qualquer prioridade</option><option value="a"${f.prio === 'a' ? ' selected' : ''}>🔥 Só prioridade alta</option></select>
       <input id="tkQ" type="text" placeholder="🔍 Buscar cliente ou tarefa…" value="${tEsc(f.q)}" style="flex:1;min-width:180px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;">
     </div>
@@ -5621,11 +5623,11 @@ function renderTasksView(){
           <input type="checkbox" class="tka-done" data-key="${tEsc(key)}" data-id="${t.id}" ${t.done ? 'checked' : ''} style="margin-top:4px;">
           <div style="flex:1;min-width:200px;">
             <div><b style="${t.done ? 'text-decoration:line-through;' : ''}">${t.prio === 'a' ? '🔥 ' : ''}${tEsc(t.titulo)}</b></div>
-            <div style="font-size:12px;margin-top:2px;"><a href="#" class="tka-open" data-key="${tEsc(key)}" data-tab="tarefas" style="color:var(--teal-deep);font-weight:600;">${tEsc(co ? (co.trade || co.name) : key)}</a> <span style="color:var(--muted);">(${kindOf(key) === 'imp' ? 'importador' : 'exportador'})</span> · <span style="color:${col};font-weight:600;">${lab} · ${fmtPrazo(t.prazo)}</span></div>
+            <div style="font-size:12px;margin-top:2px;">${key === GERAL_KEY ? '<b style="color:var(--teal-deep);">📝 Sem cliente</b>' : `<a href="#" class="tka-open" data-key="${tEsc(key)}" data-tab="tarefas" style="color:var(--teal-deep);font-weight:600;">${tEsc(co ? (co.trade || co.name) : key)}</a> <span style="color:var(--muted);">(${kindOf(key) === 'imp' ? 'importador' : 'exportador'})</span>`} · <span style="color:${col};font-weight:600;">${lab} · ${fmtPrazo(t.prazo)}</span></div>
             ${t.link ? `<div style="font-size:12px;color:var(--muted);margin-top:2px;">🔗 ${TASK_KINDS[t.link.kind][0]}: ${tEsc(t.link.label)} <a href="#" class="tka-open" data-key="${tEsc(key)}" data-tab="${TASK_KINDS[t.link.kind][1]}" style="color:var(--teal-deep);">abrir ›</a></div>` : ''}
             ${t.notes ? `<div style="font-size:12.5px;margin-top:4px;white-space:pre-wrap;">${tEsc(t.notes)}</div>` : ''}
           </div></div></div>`;
-    }).join('') : '<div class="log-empty">Nenhuma tarefa neste filtro. Para criar uma, abra o perfil de um cliente e vá na aba "Tarefas".</div>'}</div>`;
+    }).join('') : '<div class="log-empty">Nenhuma tarefa neste filtro. Use o botão "➕ Adicionar tarefa" do menu lateral.</div>'}</div>`;
   el.querySelectorAll('#tkWhen button').forEach(b => { b.onclick = () => { taskFilter.when = b.dataset.w; renderTasksView(); }; });
   el.querySelector('#tkWho').onchange = (e) => { taskFilter.who = e.target.value; renderTasksView(); };
   el.querySelector('#tkPrioF').onchange = (e) => { taskFilter.prio = e.target.value; renderTasksView(); };
@@ -5639,13 +5641,14 @@ function openQuickTask(){
   const modal = document.getElementById('modalContent'), all = EXPORTERS.map(d => [d, 'exportador']).concat(IMPORTERS.map(d => [d, 'importador']));
   const label = ([d, t]) => `${d.trade || d.name} (${t})`;
   modal.innerHTML = `<button class="close" onclick="closeModal()">&times;</button><h2>Adicionar tarefa</h2>
-    <div class="contact-form"><div class="cf-row"><input type="text" id="qtkClient" list="qtkList" placeholder="Para qual cliente? (digite e escolha)" style="flex:1;" autocomplete="off"></div>
+    <div class="contact-form"><div class="cf-row"><input type="text" id="qtkClient" list="qtkList" placeholder="Para qual cliente? (digite e escolha)" style="flex:1;" autocomplete="off"><button type="button" id="qtkGeral" style="flex:0 0 auto;background:#fff;color:var(--pf-navy);border:1px solid var(--pf-border);border-radius:7px;padding:0 12px;font-weight:600;cursor:pointer;">📝 Sem cliente</button></div>
     <datalist id="qtkList">${all.map(x => `<option value="${tEsc(label(x))}">`).join('')}</datalist>
-    <div id="qtkMsg" style="font-size:12px;color:var(--muted);">Escolha o cliente para liberar o formulário (inclusive o vínculo com cotação, indicação, reunião ou embarque).</div></div>
+    <div id="qtkMsg" style="font-size:12px;color:var(--muted);">Escolha o cliente (o vínculo com cotação, indicação, reunião ou embarque aparece em seguida) ou clique em "Sem cliente" para uma tarefa só sua.</div></div>
     <div id="taskPane"></div>`;
   document.getElementById('overlay').classList.add('visible');
   const inp = document.getElementById('qtkClient');
   inp.oninput = () => { const hit = all.find(x => label(x) === inp.value); if (hit){ document.getElementById('qtkMsg').textContent = ''; renderTaskPane(hit[0]); } else document.getElementById('taskPane').innerHTML = ''; };
+  document.getElementById('qtkGeral').onclick = () => { inp.value = ''; document.getElementById('qtkMsg').textContent = ''; renderTaskPane(GERAL_CO); document.getElementById('tkTitulo').focus(); };
   inp.focus();
 }
 document.getElementById('quickTaskBtn').addEventListener('click', openQuickTask);
